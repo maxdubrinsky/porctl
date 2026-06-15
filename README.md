@@ -247,4 +247,4 @@ On top of that, `porctl` itself **exposes no money operations** — there are no
 
 ## License
 
-See repository for license details.
+Released under the [MIT License](LICENSE).
