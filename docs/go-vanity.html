@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!--
+  Go vanity import page for go.rpc.cafe/porctl.
+
+  Host this so it is returned for BOTH:
+    https://go.rpc.cafe/porctl          (the module root)
+    https://go.rpc.cafe/porctl/...      (any sub-package path)
+
+  The Go tool fetches "https://go.rpc.cafe/porctl?go-get=1" (and sub-paths),
+  reads the go-import meta tag, and clones the named git repo. Browsers fall
+  through to the redirect at the bottom.
+
+  Serve it over HTTPS — the Go tool will not follow an http:// vanity host.
+-->
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="go-import"
+          content="go.rpc.cafe/porctl git https://github.com/maxdubrinsky/porctl">
+    <meta name="go-source"
+          content="go.rpc.cafe/porctl
+                   https://github.com/maxdubrinsky/porctl
+                   https://github.com/maxdubrinsky/porctl/tree/main{/dir}
+                   https://github.com/maxdubrinsky/porctl/blob/main{/dir}/{file}#L{line}">
+    <meta http-equiv="refresh"
+          content="0; url=https://pkg.go.dev/go.rpc.cafe/porctl">
+  </head>
+  <body>
+    Redirecting to
+    <a href="https://pkg.go.dev/go.rpc.cafe/porctl">pkg.go.dev/go.rpc.cafe/porctl</a>…
+  </body>
+</html>

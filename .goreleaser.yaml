@@ -1,0 +1,91 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# Documentation: https://goreleaser.com
+version: 2
+
+project_name: porctl
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: porctl
+    main: ./cmd/porctl
+    binary: porctl
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+
+archives:
+  - id: porctl
+    ids:
+      - porctl
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Version }}_
+      {{- .Os }}_
+      {{- .Arch }}
+    formats:
+      - tar.gz
+    # Use zip archives on Windows.
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - README*
+      - LICENSE*
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+brews:
+  - name: porctl
+    ids:
+      - porctl
+    repository:
+      owner: maxdubrinsky
+      name: homebrew-tap
+      branch: main
+      # PAT with write access to the tap repo. Provided via the
+      # HOMEBREW_TAP_GITHUB_TOKEN secret in the release workflow.
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    directory: Formula
+    homepage: "https://github.com/maxdubrinsky/porctl"
+    description: "CLI and MCP server for the Porkbun API"
+    license: "MIT"
+    commit_author:
+      name: goreleaser-bot
+      email: goreleaser@users.noreply.github.com
+    commit_msg_template: "Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
+    install: |
+      bin.install "porctl"
+    test: |
+      system "#{bin}/porctl", "--version"
+
+release:
+  github:
+    owner: maxdubrinsky
+    name: porctl
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"

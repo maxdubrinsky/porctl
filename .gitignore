@@ -1,0 +1,19 @@
+# Binaries
+/porctl
+/dist/
+*.exe
+
+# Test / coverage
+*.out
+coverage.*
+
+# Local secrets — never commit credentials
+.env
+*.local
+config.local.*
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
