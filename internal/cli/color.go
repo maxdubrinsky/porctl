@@ -3,7 +3,7 @@ package cli
 import "os"
 
 // colorOn reports whether to emit ANSI styling. It is computed once at startup
-// and honors NO_COLOR (https://no-color.org) and PBCTL_NO_COLOR as well as a
+// and honors NO_COLOR (https://no-color.org) and PORCTL_NO_COLOR as well as a
 // non-terminal stdout. Styling is only applied to human (table) output, never
 // to JSON. Color is implemented with bare ANSI codes to keep the dependency
 // tree minimal.
@@ -13,7 +13,7 @@ func detectColor() bool {
 	if _, ok := os.LookupEnv("NO_COLOR"); ok {
 		return false
 	}
-	if _, ok := os.LookupEnv("PBCTL_NO_COLOR"); ok {
+	if _, ok := os.LookupEnv("PORCTL_NO_COLOR"); ok {
 		return false
 	}
 	fi, err := os.Stdout.Stat()

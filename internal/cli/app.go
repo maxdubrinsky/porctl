@@ -14,7 +14,7 @@ import (
 )
 
 // mutatingCommands lists the "<parent> <name>" of every command that changes
-// Porkbun state. Read-only mode (--read-only / PBCTL_READONLY) refuses these.
+// Porkbun state. Read-only mode (--read-only / PORCTL_READONLY) refuses these.
 // Keep this in sync when adding commands that write.
 var mutatingCommands = map[string]bool{
 	"dns create":       true,
@@ -76,11 +76,11 @@ func NewRootCommand(version string) *cobra.Command {
 			if !cmd.Flags().Changed("read-only") && app.cfg.ReadOnly {
 				app.readOnly = true
 			}
-			if _, ok := os.LookupEnv("PBCTL_READONLY"); ok {
+			if _, ok := os.LookupEnv("PORCTL_READONLY"); ok {
 				app.readOnly = true
 			}
 			if app.readOnly && mutatingCommands[commandKey(cmd)] {
-				return errors.New("read-only mode is active (--read-only / PBCTL_READONLY / config): refusing to make changes")
+				return errors.New("read-only mode is active (--read-only / PORCTL_READONLY / config): refusing to make changes")
 			}
 			return nil
 		},
@@ -92,7 +92,7 @@ func NewRootCommand(version string) *cobra.Command {
 	pf.StringVarP(&app.output, "output", "o", "table", "output format: table|json")
 	pf.StringVar(&app.baseURL, "base-url", "", "override the API base URL")
 	pf.BoolVar(&app.ipv4, "ipv4", false, "use the IPv4-only API host")
-	pf.BoolVar(&app.readOnly, "read-only", false, "refuse all mutating operations (env: PBCTL_READONLY)")
+	pf.BoolVar(&app.readOnly, "read-only", false, "refuse all mutating operations (env: PORCTL_READONLY)")
 	pf.DurationVar(&app.timeout, "timeout", 30*time.Second, "request timeout")
 
 	root.AddCommand(
