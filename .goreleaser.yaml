@@ -53,9 +53,14 @@ checksum:
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
 
-brews:
+# Homebrew cask (macOS). Formulae for pre-built binaries are deprecated in
+# GoReleaser/Homebrew, so we ship a cask. Linux users: `go install` or grab a
+# release archive below.
+homebrew_casks:
   - name: porctl
     ids:
+      - porctl
+    binaries:
       - porctl
     repository:
       owner: maxdubrinsky
@@ -64,18 +69,22 @@ brews:
       # PAT with write access to the tap repo. Provided via the
       # HOMEBREW_TAP_GITHUB_TOKEN secret in the release workflow.
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    directory: Formula
+    directory: Casks
     homepage: "https://github.com/maxdubrinsky/porctl"
     description: "CLI and MCP server for the Porkbun API"
     license: "MIT"
     commit_author:
       name: goreleaser-bot
       email: goreleaser@users.noreply.github.com
-    commit_msg_template: "Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
-    install: |
-      bin.install "porctl"
-    test: |
-      system "#{bin}/porctl", "--version"
+    commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
+    # The binary is not code-signed/notarized, so strip the quarantine bit on
+    # install to avoid Gatekeeper's "unidentified developer" block.
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/porctl"]
+          end
 
 release:
   github:

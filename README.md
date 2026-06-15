@@ -15,11 +15,19 @@ Manage domains, DNS, nameservers, URL forwarding, glue records, DNSSEC, and SSL 
 
 ## Install
 
+Homebrew (macOS):
+
+```sh
+brew install maxdubrinsky/tap/porctl
+```
+
+Or with the Go toolchain (any platform):
+
 ```sh
 go install go.rpc.cafe/porctl/cmd/porctl@latest
 ```
 
-Homebrew: coming soon.
+Or download a prebuilt archive from the [releases page](https://github.com/maxdubrinsky/porctl/releases).
 
 Verify:
 
