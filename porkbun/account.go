@@ -3,6 +3,7 @@ package porkbun
 import (
 	"context"
 	"fmt"
+	"strconv"
 )
 
 // AccountBalance is the response from [Client.Balance]. It reports the
@@ -101,4 +102,376 @@ func centsToDollars(cents int) string {
 		cents = -cents
 	}
 	return fmt.Sprintf("%s$%d.%02d", sign, cents/100, cents%100)
+}
+
+type AutoTopupConfig struct {
+	apiStatus
+	Enabled             bool        `json:"enabled"`
+	Threshold           *int        `json:"threshold"`
+	Amount              *int        `json:"amount"`
+	EffectiveAmount     int         `json:"effectiveAmount"`
+	DefaultAmount       int         `json:"defaultAmount"`
+	PaymentMethodOnFile bool        `json:"paymentMethodOnFile"`
+	Cards               []SavedCard `json:"cards,omitempty"`
+	Balance             int         `json:"balance"`
+	ChargesToday        int         `json:"chargesToday"`
+	ChargesThisMonth    int         `json:"chargesThisMonth"`
+	MaxChargesPerDay    int         `json:"maxChargesPerDay"`
+	MaxChargesPerMonth  int         `json:"maxChargesPerMonth"`
+}
+
+type SavedCard struct {
+	Role            string `json:"role"`
+	Type            string `json:"type"`
+	Brand           string `json:"brand"`
+	Last4           string `json:"last4,omitempty"`
+	ExpMonth        *int   `json:"expMonth,omitempty"`
+	ExpYear         *int   `json:"expYear,omitempty"`
+	Nickname        string `json:"nickname,omitempty"`
+	Status          string `json:"status"`
+	LastDeclineCode string `json:"lastDeclineCode,omitempty"`
+	RetryAfter      string `json:"retryAfter,omitempty"`
+	UsedForTopups   bool   `json:"usedForTopups"`
+}
+
+type AutoTopupRequest struct {
+	Enabled   *bool
+	Threshold *int
+	Amount    *int
+	DryRun    bool
+}
+
+func (c *Client) AutoTopup(ctx context.Context) (*AutoTopupConfig, error) {
+	var r AutoTopupConfig
+	if err := c.do(ctx, "/account/autoTopup", nil, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+func (c *Client) SetAutoTopup(ctx context.Context, req AutoTopupRequest) (*AutoTopupConfig, error) {
+	body := map[string]any{}
+	if req.Enabled != nil {
+		body["enabled"] = *req.Enabled
+	}
+	if req.Threshold != nil {
+		body["threshold"] = *req.Threshold
+	}
+	if req.Amount != nil {
+		body["amount"] = *req.Amount
+	}
+	if req.DryRun {
+		body["dryRun"] = true
+	}
+	var r AutoTopupConfig
+	if err := c.do(ctx, "/account/autoTopup", body, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type InvoiceListOptions struct {
+	Year  int
+	Start int
+	Limit int
+}
+
+type InvoiceSummary struct {
+	ID         int      `json:"id"`
+	Date       string   `json:"date"`
+	State      string   `json:"state"`
+	TotalCents int      `json:"total_cents"`
+	Total      string   `json:"total"`
+	ItemCount  int      `json:"itemCount"`
+	Domains    []string `json:"domains,omitempty"`
+	URL        string   `json:"url,omitempty"`
+}
+
+type InvoiceList struct {
+	apiStatus
+	Invoices []InvoiceSummary `json:"invoices"`
+	Total    int              `json:"total"`
+	Start    int              `json:"start"`
+	Limit    int              `json:"limit"`
+	Years    []int            `json:"years,omitempty"`
+}
+
+func (c *Client) Invoices(ctx context.Context, opts *InvoiceListOptions) (*InvoiceList, error) {
+	body := map[string]any{}
+	if opts != nil {
+		if opts.Year > 0 {
+			body["year"] = opts.Year
+		}
+		if opts.Start > 0 {
+			body["start"] = opts.Start
+		}
+		if opts.Limit > 0 {
+			body["limit"] = opts.Limit
+		}
+	}
+	var r InvoiceList
+	if err := c.do(ctx, "/account/invoices", body, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type InvoiceBillTo struct {
+	Company string `json:"company,omitempty"`
+	Name    string `json:"name,omitempty"`
+	Address string `json:"address,omitempty"`
+	VAT     string `json:"vat,omitempty"`
+}
+
+type InvoiceItem struct {
+	Domain        string   `json:"domain"`
+	Product       string   `json:"product"`
+	Type          string   `json:"type"`
+	Years         *int     `json:"years,omitempty"`
+	Expires       string   `json:"expires,omitempty"`
+	Status        string   `json:"status"`
+	PriceCents    int      `json:"price_cents"`
+	DiscountCents int      `json:"discount_cents"`
+	Tags          []string `json:"tags,omitempty"`
+}
+
+type InvoiceDetail struct {
+	ID              int           `json:"id"`
+	Date            string        `json:"date"`
+	State           string        `json:"state"`
+	BillTo          InvoiceBillTo `json:"billTo"`
+	PaymentMethods  []string      `json:"paymentMethods,omitempty"`
+	Items           []InvoiceItem `json:"items"`
+	GrossCents      int           `json:"gross_cents"`
+	RefundedCents   int           `json:"refunded_cents"`
+	TotalCents      int           `json:"total_cents"`
+	Total           string        `json:"total"`
+	Currency        string        `json:"currency"`
+	URL             string        `json:"url,omitempty"`
+	PDFURL          string        `json:"pdfUrl,omitempty"`
+	DownloadURL     string        `json:"downloadUrl,omitempty"`
+	DownloadExpires string        `json:"downloadExpires,omitempty"`
+}
+
+func (c *Client) Invoice(ctx context.Context, orderID int) (*InvoiceDetail, error) {
+	var r struct {
+		apiStatus
+		Invoice InvoiceDetail `json:"invoice"`
+	}
+	if err := c.do(ctx, "/account/invoice/"+seg(strconv.Itoa(orderID)), nil, &r); err != nil {
+		return nil, err
+	}
+	return &r.Invoice, nil
+}
+
+type InvoicePDF struct {
+	apiStatus
+	Filename        string `json:"filename"`
+	ContentType     string `json:"contentType"`
+	SizeBytes       int    `json:"sizeBytes"`
+	ContentBase64   string `json:"contentBase64"`
+	DownloadURL     string `json:"downloadUrl,omitempty"`
+	DownloadExpires string `json:"downloadExpires,omitempty"`
+}
+
+func (c *Client) InvoicePDF(ctx context.Context, orderID int) (*InvoicePDF, error) {
+	var r InvoicePDF
+	if err := c.do(ctx, "/account/invoicePdf/"+seg(strconv.Itoa(orderID)), nil, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type TopupOptions struct {
+	Amount *int
+	DryRun bool
+}
+
+type ChargedCard struct {
+	Type       string `json:"type"`
+	Brand      string `json:"brand"`
+	Last4      string `json:"last4,omitempty"`
+	ExpMonth   *int   `json:"expMonth,omitempty"`
+	ExpYear    *int   `json:"expYear,omitempty"`
+	Nickname   string `json:"nickname,omitempty"`
+	UsedBackup bool   `json:"usedBackup,omitempty"`
+}
+
+type DeclinedCard struct {
+	Type        string `json:"type"`
+	Brand       string `json:"brand"`
+	Last4       string `json:"last4,omitempty"`
+	ExpMonth    *int   `json:"expMonth,omitempty"`
+	ExpYear     *int   `json:"expYear,omitempty"`
+	Nickname    string `json:"nickname,omitempty"`
+	DeclineCode string `json:"declineCode"`
+}
+
+type TopupResult struct {
+	apiStatus
+	Charged           int            `json:"charged"`
+	ChargedDisplay    string         `json:"chargedDisplay,omitempty"`
+	Balance           int            `json:"balance"`
+	BalanceDisplay    string         `json:"balanceDisplay,omitempty"`
+	OrderID           int            `json:"orderId"`
+	UsedDefaultAmount bool           `json:"usedDefaultAmount"`
+	ChargesToday      int            `json:"chargesToday"`
+	ChargesThisMonth  int            `json:"chargesThisMonth"`
+	Simulated         bool           `json:"simulated"`
+	Card              *ChargedCard   `json:"card,omitempty"`
+	UsedBackup        bool           `json:"usedBackup"`
+	DeclinedFirst     []DeclinedCard `json:"declinedFirst,omitempty"`
+}
+
+func (c *Client) Topup(ctx context.Context, opts TopupOptions) (*TopupResult, error) {
+	body := map[string]any{}
+	if opts.Amount != nil {
+		body["amount"] = *opts.Amount
+	}
+	if opts.DryRun {
+		body["dryRun"] = true
+	}
+	var r TopupResult
+	if err := c.do(ctx, "/account/topup", body, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type CryptoTopupResult struct {
+	apiStatus
+	CheckoutID           string `json:"checkoutId"`
+	AmountCents          int    `json:"amount_cents"`
+	EstimatedFeeCents    int    `json:"estimatedFee_cents"`
+	EstimatedCreditCents int    `json:"estimatedCredit_cents"`
+	Currency             string `json:"currency"`
+	Network              string `json:"network"`
+	PayURL               string `json:"payUrl"`
+	X402URL              string `json:"x402Url,omitempty"`
+	ExpiresAt            string `json:"expiresAt,omitempty"`
+}
+
+func (c *Client) TopupCrypto(ctx context.Context, amount int, dryRun bool) (*CryptoTopupResult, error) {
+	body := map[string]any{"amount": amount}
+	if dryRun {
+		body["dryRun"] = true
+	}
+	var r CryptoTopupResult
+	if err := c.do(ctx, "/account/topupCrypto", body, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type CryptoTopupStatus struct {
+	apiStatus
+	CheckoutID   string `json:"checkoutId"`
+	State        string `json:"state"`
+	Credited     bool   `json:"credited"`
+	BalanceCents int    `json:"balance_cents"`
+	Balance      string `json:"balance"`
+}
+
+func (c *Client) TopupCryptoStatus(ctx context.Context, checkoutID string) (*CryptoTopupStatus, error) {
+	var r CryptoTopupStatus
+	if err := c.do(ctx, "/account/topupCryptoStatus/"+seg(checkoutID), nil, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type MppTopupResult struct {
+	apiStatus
+	AmountCents int      `json:"amount_cents"`
+	PayURL      string   `json:"payUrl"`
+	ExpiresAt   string   `json:"expiresAt"`
+	Protocol    string   `json:"protocol"`
+	Methods     []string `json:"methods,omitempty"`
+}
+
+func (c *Client) TopupMpp(ctx context.Context, amount int, dryRun bool) (*MppTopupResult, error) {
+	body := map[string]any{"amount": amount}
+	if dryRun {
+		body["dryRun"] = true
+	}
+	var r MppTopupResult
+	if err := c.do(ctx, "/account/topupMpp", body, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type VerifyEmailSendResult struct {
+	apiStatus
+	Sent              bool   `json:"sent"`
+	CodeAlreadySent   bool   `json:"codeAlreadySent"`
+	AlreadyVerified   bool   `json:"alreadyVerified"`
+	SentTo            string `json:"sentTo,omitempty"`
+	ExpiresInMinutes  int    `json:"expiresInMinutes"`
+	RetryAfterSeconds int    `json:"retryAfterSeconds"`
+	PhoneVerified     bool   `json:"phoneVerified"`
+}
+
+func (c *Client) VerifyEmailSend(ctx context.Context) (*VerifyEmailSendResult, error) {
+	var r VerifyEmailSendResult
+	if err := c.do(ctx, "/account/verifyEmail/send", nil, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type VerifyEmailConfirmResult struct {
+	apiStatus
+	Verified        bool `json:"verified"`
+	AlreadyVerified bool `json:"alreadyVerified"`
+	PhoneVerified   bool `json:"phoneVerified"`
+}
+
+func (c *Client) VerifyEmailConfirm(ctx context.Context, code string) (*VerifyEmailConfirmResult, error) {
+	var r VerifyEmailConfirmResult
+	if err := c.do(ctx, "/account/verifyEmail/confirm", map[string]any{"code": code}, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type VerifyPhoneSendResult struct {
+	apiStatus
+	Sent              bool   `json:"sent"`
+	CodeAlreadySent   bool   `json:"codeAlreadySent"`
+	AlreadyVerified   bool   `json:"alreadyVerified"`
+	Channel           string `json:"channel"`
+	SentTo            string `json:"sentTo,omitempty"`
+	ExpiresInMinutes  int    `json:"expiresInMinutes"`
+	RetryAfterSeconds int    `json:"retryAfterSeconds"`
+}
+
+func (c *Client) VerifyPhoneSend(ctx context.Context, channel string, dryRun bool) (*VerifyPhoneSendResult, error) {
+	body := map[string]any{}
+	if channel != "" {
+		body["channel"] = channel
+	}
+	if dryRun {
+		body["dryRun"] = true
+	}
+	var r VerifyPhoneSendResult
+	if err := c.do(ctx, "/account/verifyPhone/send", body, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+type VerifyPhoneConfirmResult struct {
+	apiStatus
+	Verified        bool `json:"verified"`
+	AlreadyVerified bool `json:"alreadyVerified"`
+	EmailVerified   bool `json:"emailVerified"`
+}
+
+func (c *Client) VerifyPhoneConfirm(ctx context.Context, code string) (*VerifyPhoneConfirmResult, error) {
+	var r VerifyPhoneConfirmResult
+	if err := c.do(ctx, "/account/verifyPhone/confirm", map[string]any{"code": code}, &r); err != nil {
+		return nil, err
+	}
+	return &r, nil
 }
