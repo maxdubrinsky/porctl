@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"testing"
 )
 
@@ -75,8 +76,8 @@ func TestWebhookCreate(t *testing.T) {
 
 func TestWebhookList(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/webhook/list" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -108,8 +109,8 @@ func TestWebhookList(t *testing.T) {
 
 func TestWebhookGet(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/webhook/get/42" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -262,15 +263,15 @@ func TestWebhookResend(t *testing.T) {
 }
 
 func TestWebhookDeliveries(t *testing.T) {
-	var bodies []map[string]any
+	var queries []url.Values
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/webhook/deliveries" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		bodies = append(bodies, webhookTestBody(t, r))
+		queries = append(queries, r.URL.Query())
 		io.WriteString(w, `{"status":"SUCCESS","deliveries":[
 			{"id":9001,"endpointId":42,"eventType":"domain.renewed","eventId":"evt-1","status":"DELIVERED","attempts":1,"maxAttempts":6,"httpStatus":200,"lastError":null,"nextAttemptAt":"","createDate":"2026-06-17 18:30:00","deliveredDate":"2026-06-17 18:30:02"},
 			{"id":9000,"endpointId":42,"eventType":"dns.record.created","eventId":"evt-0","status":"FAILED","attempts":6,"maxAttempts":6,"httpStatus":null,"lastError":"connection refused","nextAttemptAt":"","createDate":"2026-06-17 18:00:00","deliveredDate":null}
@@ -286,12 +287,12 @@ func TestWebhookDeliveries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(bodies) != 1 {
-		t.Fatalf("requests = %d, want 1", len(bodies))
+	if len(queries) != 1 {
+		t.Fatalf("requests = %d, want 1", len(queries))
 	}
-	b := bodies[0]
-	if b["endpointId"] != float64(42) || b["status"] != "FAILED" || b["start"] != float64(10) || b["limit"] != float64(20) {
-		t.Errorf("body = %v", b)
+	q := queries[0]
+	if q.Get("endpointId") != "42" || q.Get("status") != "FAILED" || q.Get("start") != "10" || q.Get("limit") != "20" {
+		t.Errorf("query = %v", q)
 	}
 	if res.Total != 128 || res.Start != 10 || res.Limit != 20 || len(res.Deliveries) != 2 {
 		t.Fatalf("result = %+v", res)
@@ -314,35 +315,33 @@ func TestWebhookDeliveries(t *testing.T) {
 	if _, err := c.Webhook.Deliveries(context.Background(), WebhookDeliveriesInput{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(bodies) != 2 {
-		t.Fatalf("requests = %d, want 2", len(bodies))
+	if len(queries) != 2 {
+		t.Fatalf("requests = %d, want 2", len(queries))
 	}
 	for _, key := range []string{"endpointId", "status", "start", "limit"} {
-		if _, ok := bodies[1][key]; ok {
-			t.Errorf("%s should be omitted when unset: %v", key, bodies[1])
+		if queries[1].Has(key) {
+			t.Errorf("%s should be omitted when unset: %v", key, queries[1])
 		}
 	}
 }
 
 func TestWebhookDelivery(t *testing.T) {
-	var got map[string]any
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/webhook/delivery/9001" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		got = webhookTestBody(t, r)
+		if r.URL.RawQuery != "" {
+			t.Errorf("query = %s, want empty", r.URL.RawQuery)
+		}
 		io.WriteString(w, `{"status":"SUCCESS","delivery":{"id":9001,"endpointId":42,"eventType":"domain.expiring","eventId":"evt-9","status":"DELIVERED","attempts":1,"maxAttempts":6,"httpStatus":200,"lastError":null,"nextAttemptAt":"","createDate":"2026-06-17 18:30:00","deliveredDate":"2026-06-17 18:30:02","payload":{"event":"domain.expiring","id":"evt-9","createdAt":"2026-06-17T18:30:00Z","data":{"domain":"example.com","daysToExpire":30}}}}`)
 	})
 
 	d, err := c.Webhook.Delivery(context.Background(), 9001)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(got) != 2 {
-		t.Errorf("body should carry only credentials: %v", got)
 	}
 	if d.ID != 9001 || d.EndpointID != 42 || d.EventType != "domain.expiring" || d.EventID != "evt-9" || d.Status != "DELIVERED" || d.HTTPStatus != 200 {
 		t.Errorf("delivery = %+v", d)
@@ -357,24 +356,22 @@ func TestWebhookDelivery(t *testing.T) {
 }
 
 func TestWebhookEventTypes(t *testing.T) {
-	var got map[string]any
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/webhook/eventTypes" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		got = webhookTestBody(t, r)
+		if r.URL.RawQuery != "" {
+			t.Errorf("query = %s, want empty", r.URL.RawQuery)
+		}
 		io.WriteString(w, `{"status":"SUCCESS","eventTypes":["domain.registered","domain.renewed","dns.record.created","webhook.test"]}`)
 	})
 
 	types, err := c.Webhook.EventTypes(context.Background())
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(got) != 2 {
-		t.Errorf("body should carry only credentials: %v", got)
 	}
 	if len(types) != 4 || types[0] != "domain.registered" || types[3] != "webhook.test" {
 		t.Errorf("types = %v", types)

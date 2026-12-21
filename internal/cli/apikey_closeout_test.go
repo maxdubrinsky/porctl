@@ -118,13 +118,15 @@ func TestCloseoutBuyRequiresYes(t *testing.T) {
 func TestCloseoutSearchCLI(t *testing.T) {
 	cleanAPIKeyCloseoutEnv(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
+		}
 		if r.URL.Path != "/closeout/search" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		var body map[string]any
-		json.NewDecoder(r.Body).Decode(&body)
-		if body["query"] != "invest" || body["priceMax"] != float64(1000) {
-			t.Errorf("filters = %v", body)
+		q := r.URL.Query()
+		if q.Get("query") != "invest" || q.Get("priceMax") != "1000" {
+			t.Errorf("filters = %v", q)
 		}
 		io.WriteString(w, `{"status":"SUCCESS","count":1,"totalAvailable":1,"start":0,"limit":100,"closeouts":[
 			{"closeoutId":101,"domain":"invest.org","tld":"org","price":899,"age":12,"registrationDate":"2014-05-01T00:00:00Z","endTime":"2026-12-28T00:00:00Z","isIdn":false}

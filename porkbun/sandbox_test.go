@@ -132,8 +132,8 @@ func TestSandboxTriggerWebhookOmitsEmptyDomain(t *testing.T) {
 
 func TestMockList(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/mock" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -158,21 +158,19 @@ func TestMockList(t *testing.T) {
 
 func TestMockGet(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
-		body, _ := io.ReadAll(r.Body)
-		var m map[string]any
-		json.Unmarshal(body, &m)
+		q := r.URL.Query()
 		switch r.URL.Path {
 		case "/mock/domain/listAll":
-			if _, ok := m["status"]; ok {
-				t.Errorf("status should be omitted: %v", m)
+			if q.Has("status") {
+				t.Errorf("status should be omitted: %v", q)
 			}
 			io.WriteString(w, `{"status":"SUCCESS","domains":[{"domain":"example.com"}]}`)
 		case "/mock/dns/create/example.com":
-			if m["status"] != "error" {
-				t.Errorf("status = %v, want error", m["status"])
+			if q.Get("status") != "error" {
+				t.Errorf("status = %q, want error", q.Get("status"))
 			}
 			io.WriteString(w, `{"status":"SUCCESS","example":true,"code":"ERROR_SHAPE"}`)
 		default:
@@ -208,5 +206,27 @@ func TestMockGetRequiresPath(t *testing.T) {
 
 	if _, err := c.Sandbox.MockGet(context.Background(), "/", ""); err == nil {
 		t.Fatal("expected error for empty path")
+	}
+}
+
+func TestMockGetRejectsInvalidSegments(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request to %s", r.URL.Path)
+	})
+
+	paths := []string{
+		"",
+		"../domain/listAll",
+		"domain/../listAll",
+		"./domain/listAll",
+		"domain/./listAll",
+		"domain//listAll",
+		`domain\listAll`,
+		`domain/listAll\`,
+	}
+	for _, path := range paths {
+		if _, err := c.Sandbox.MockGet(context.Background(), path, ""); err == nil {
+			t.Errorf("MockGet(%q) = nil error, want rejection", path)
+		}
 	}
 }

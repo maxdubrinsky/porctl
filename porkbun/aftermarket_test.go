@@ -4,16 +4,20 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"testing"
 )
 
 func TestAftermarketSearch(t *testing.T) {
-	var got map[string]any
+	var got url.Values
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
+		}
 		if r.URL.Path != "/aftermarket/search" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		got = domainTestBody(t, r)
+		got = r.URL.Query()
 		io.WriteString(w, `{"status":"SUCCESS","query":"coffee.com","exactMatch":{"domain":"coffee.com","tld":"com","price":4988800,"priceDisplay":"$49,888.00","priceMeaning":"buy_now_price","saleType":"buy_now","source":"sedo","fastTransfer":true,"buyUrl":"https://porkbun.com/checkout/search?q=coffee.com"},"listings":[{"domain":"coffee.com","tld":"com","price":4988800,"priceDisplay":"$49,888.00","priceMeaning":"buy_now_price","saleType":"buy_now","source":"sedo","fastTransfer":true,"buyUrl":"https://porkbun.com/checkout/search?q=coffee.com"},{"domain":"coffee.net","tld":"net","price":"1234","priceDisplay":"$12.34","priceMeaning":"current_bid","saleType":"auction","source":"dax","fastTransfer":false,"buyUrl":"https://porkbun.com/checkout/search?q=coffee.net"}],"count":2,"total":10,"sourcesUnavailable":["partners"],"note":"cached"}`)
 	})
 
@@ -28,10 +32,10 @@ func TestAftermarketSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["query"] != "coffee.com" || got["tld"] != "com" || got["saleType"] != "buy_now" {
-		t.Errorf("body = %v", got)
+	if got.Get("query") != "coffee.com" || got.Get("tld") != "com" || got.Get("saleType") != "buy_now" {
+		t.Errorf("query = %v", got)
 	}
-	if got["priceMin"] != float64(1000) || got["priceMax"] != float64(5000000) || got["limit"] != float64(25) {
+	if got.Get("priceMin") != "1000" || got.Get("priceMax") != "5000000" || got.Get("limit") != "25" {
 		t.Errorf("numeric filters = %v", got)
 	}
 	if res.Query != "coffee.com" || res.ExactMatch == nil {
@@ -54,11 +58,11 @@ func TestAftermarketSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["query"] != "coffee" {
-		t.Errorf("query = %v", got["query"])
+	if got.Get("query") != "coffee" {
+		t.Errorf("query = %v", got.Get("query"))
 	}
 	for _, key := range []string{"tld", "saleType", "priceMin", "priceMax", "limit"} {
-		if _, ok := got[key]; ok {
+		if got.Has(key) {
 			t.Errorf("%s should be omitted when unset: %v", key, got)
 		}
 	}

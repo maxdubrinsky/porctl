@@ -119,17 +119,15 @@ func TestSetAutoTopupAmountOnly(t *testing.T) {
 
 func TestInvoices(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/account/invoices" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		body, _ := io.ReadAll(r.Body)
-		var m map[string]any
-		json.Unmarshal(body, &m)
-		if m["year"] != float64(2026) || m["start"] != float64(10) || m["limit"] != float64(25) {
-			t.Errorf("body = %v", m)
+		q := r.URL.Query()
+		if q.Get("year") != "2026" || q.Get("start") != "10" || q.Get("limit") != "25" {
+			t.Errorf("query = %v", q)
 		}
 		io.WriteString(w, `{"status":"SUCCESS","invoices":[
 			{"id":9913779,"date":"2026-09-30","state":"PAID","total_cents":1108,"total":"$11.08","itemCount":1,"domains":["example.com"],"url":"https://porkbun.com/account/invoices/9913779"}
@@ -153,8 +151,8 @@ func TestInvoices(t *testing.T) {
 
 func TestInvoice(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/account/invoice/9913779" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -189,8 +187,8 @@ func TestInvoice(t *testing.T) {
 
 func TestInvoicePDF(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/account/invoicePdf/9913779" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -313,8 +311,8 @@ func TestTopupCrypto(t *testing.T) {
 
 func TestTopupCryptoStatus(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/account/topupCryptoStatus/cs_abc123" {
 			t.Errorf("path = %s", r.URL.Path)

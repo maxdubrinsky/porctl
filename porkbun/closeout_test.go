@@ -11,27 +11,27 @@ func intPtr(v int) *int { return &v }
 
 func TestCloseoutSearch(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/closeout/search" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		m := decodeBody(t, r)
-		if m["query"] != "invest" || m["tld"] != "org" {
-			t.Errorf("query/tld = %v / %v", m["query"], m["tld"])
+		q := r.URL.Query()
+		if q.Get("query") != "invest" || q.Get("tld") != "org" {
+			t.Errorf("query/tld = %v / %v", q.Get("query"), q.Get("tld"))
 		}
-		if m["nameLength"] != float64(4) || m["ageMin"] != float64(10) || m["ageMax"] != float64(30) {
-			t.Errorf("nameLength/age = %v / %v / %v", m["nameLength"], m["ageMin"], m["ageMax"])
+		if q.Get("nameLength") != "4" || q.Get("ageMin") != "10" || q.Get("ageMax") != "30" {
+			t.Errorf("nameLength/age = %v / %v / %v", q.Get("nameLength"), q.Get("ageMin"), q.Get("ageMax"))
 		}
-		if m["priceMin"] != float64(500) || m["priceMax"] != float64(3000) {
-			t.Errorf("price = %v / %v", m["priceMin"], m["priceMax"])
+		if q.Get("priceMin") != "500" || q.Get("priceMax") != "3000" {
+			t.Errorf("price = %v / %v", q.Get("priceMin"), q.Get("priceMax"))
 		}
-		if m["sortName"] != "registrationDate" || m["sortDirection"] != "asc" {
-			t.Errorf("sort = %v / %v", m["sortName"], m["sortDirection"])
+		if q.Get("sortName") != "registrationDate" || q.Get("sortDirection") != "asc" {
+			t.Errorf("sort = %v / %v", q.Get("sortName"), q.Get("sortDirection"))
 		}
-		if m["start"] != float64(20) || m["limit"] != float64(50) {
-			t.Errorf("page = %v / %v", m["start"], m["limit"])
+		if q.Get("start") != "20" || q.Get("limit") != "50" {
+			t.Errorf("page = %v / %v", q.Get("start"), q.Get("limit"))
 		}
 		io.WriteString(w, `{"status":"SUCCESS","count":2,"totalAvailable":2,"start":20,"limit":50,
 			"warnings":["ascending on revenue puts domains with no recorded figure first"],
@@ -106,10 +106,16 @@ func TestCloseoutSearch(t *testing.T) {
 
 func TestCloseoutSearchNoFilters(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		m := decodeBody(t, r)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
+		}
+		if r.URL.Path != "/closeout/search" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		q := r.URL.Query()
 		for _, k := range []string{"query", "tld", "nameLength", "ageMin", "ageMax", "priceMin", "priceMax", "sortName", "sortDirection", "start", "limit"} {
-			if _, ok := m[k]; ok {
-				t.Errorf("%s should be omitted, got %v", k, m[k])
+			if q.Has(k) {
+				t.Errorf("%s should be omitted, got %v", k, q.Get(k))
 			}
 		}
 		io.WriteString(w, `{"status":"SUCCESS","count":0,"totalAvailable":0,"start":0,"limit":100,"closeouts":[]}`)
@@ -126,8 +132,8 @@ func TestCloseoutSearchNoFilters(t *testing.T) {
 
 func TestCloseoutGet(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/closeout/get/example.com" {
 			t.Errorf("path = %s", r.URL.Path)
