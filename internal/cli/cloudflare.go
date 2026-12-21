@@ -74,7 +74,7 @@ func cloudflareRecordTable(recs []porkbun.CloudflareRecord) *Table {
 
 func (a *App) newCloudflareConnectCmd() *cobra.Command {
 	registerMutating("cloudflare connect")
-	var dryRun bool
+	var dryRun, yes bool
 	c := &cobra.Command{
 		Use:   "connect <domain>...",
 		Short: "Queue domains to move to the connected Cloudflare account",
@@ -95,6 +95,15 @@ func (a *App) newCloudflareConnectCmd() *cobra.Command {
 			}
 			if len(domains) == 0 {
 				return errors.New("at least one domain is required")
+			}
+			if !dryRun {
+				ok, err := requireActionConfirm(cmd, yes, fmt.Sprintf("Queue %d domain(s) to move to Cloudflare?", len(domains)))
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return nil
+				}
 			}
 			res, err := a.client().Cloudflare.Connect(cmd.Context(), porkbun.CloudflareConnectInput{
 				Domains: domains,
@@ -121,6 +130,7 @@ func (a *App) newCloudflareConnectCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "validate without queueing any domains")
+	c.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	return c
 }
 
@@ -303,7 +313,7 @@ func (a *App) newCloudflareRetryCmd() *cobra.Command {
 
 func (a *App) newCloudflareRollbackCmd() *cobra.Command {
 	registerMutating("cloudflare rollback")
-	var dryRun bool
+	var dryRun, yes bool
 	c := &cobra.Command{
 		Use:   "rollback <domain>",
 		Short: "Undo a Cloudflare move and restore Porkbun nameservers",
@@ -311,6 +321,15 @@ func (a *App) newCloudflareRollbackCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.requireCreds(); err != nil {
 				return err
+			}
+			if !dryRun {
+				ok, err := requireActionConfirm(cmd, yes, fmt.Sprintf("Roll back Cloudflare move for %s and restore Porkbun nameservers?", args[0]))
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return nil
+				}
 			}
 			move, warnings, err := a.client().Cloudflare.Rollback(cmd.Context(), args[0], dryRun)
 			if err != nil {
@@ -330,6 +349,7 @@ func (a *App) newCloudflareRollbackCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "validate without rolling back")
+	c.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	return c
 }
 

@@ -1388,6 +1388,7 @@ func (a *App) newHostingDeleteFileCmd() *cobra.Command {
 func (a *App) newHostingCreateWPCredentialsCmd() *cobra.Command {
 	registerMutating("hosting create-wp-credentials")
 	var in porkbun.HostingWPCredentialsCreateInput
+	var yes bool
 	c := &cobra.Command{
 		Use:   "create-wp-credentials <domain>",
 		Short: "Mint a WordPress application password",
@@ -1395,6 +1396,15 @@ func (a *App) newHostingCreateWPCredentialsCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.requireCreds(); err != nil {
 				return err
+			}
+			if !in.DryRun {
+				ok, err := hostingConfirm(cmd, yes, fmt.Sprintf("Mint a WordPress application password (role=%s) on %s?", in.Role, args[0]))
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return nil
+				}
 			}
 			res, err := a.client().Hosting.CreateWPCredentials(cmd.Context(), args[0], in)
 			if err != nil {
@@ -1419,6 +1429,7 @@ func (a *App) newHostingCreateWPCredentialsCmd() *cobra.Command {
 	f.StringVar(&in.Name, "name", "", "label shown in wp-admin (up to 40 characters)")
 	f.BoolVar(&in.AcknowledgeFullAccess, "acknowledge-full-access", false, "confirm full site control when using role=administrator")
 	f.BoolVar(&in.DryRun, "dry-run", false, "validate without creating anything")
+	f.BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	return c
 }
 
@@ -1512,6 +1523,7 @@ func (a *App) newHostingWPRequestCmd() *cobra.Command {
 		asAdministrator       bool
 		acknowledgeFullAccess bool
 		dryRun                bool
+		wpYes                 bool
 	)
 	c := &cobra.Command{
 		Use:   "wp-request <domain> <path>",
@@ -1551,6 +1563,15 @@ func (a *App) newHostingWPRequestCmd() *cobra.Command {
 				AsAdministrator:       asAdministrator,
 				AcknowledgeFullAccess: acknowledgeFullAccess,
 				DryRun:                dryRun,
+			}
+			if in.Method != "GET" && !dryRun {
+				ok, err := hostingConfirm(cmd, wpYes, fmt.Sprintf("Send %s %s to %s?", in.Method, in.Path, args[0]))
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return nil
+				}
 			}
 			res, err := a.client().Hosting.WPRequest(cmd.Context(), args[0], in)
 			if err != nil {
@@ -1593,6 +1614,7 @@ func (a *App) newHostingWPRequestCmd() *cobra.Command {
 	f.BoolVar(&asAdministrator, "as-administrator", false, "act as a site administrator instead of the agent editor")
 	f.BoolVar(&acknowledgeFullAccess, "acknowledge-full-access", false, "confirm administrator-level access")
 	f.BoolVar(&dryRun, "dry-run", false, "validate a write without applying it")
+	f.BoolVarP(&wpYes, "yes", "y", false, "skip the confirmation prompt for non-GET requests")
 	return c
 }
 

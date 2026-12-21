@@ -176,6 +176,7 @@ func (a *App) newAccountAutoTopupSetCmd() *cobra.Command {
 	var (
 		enabled, dryRun   bool
 		threshold, amount int
+		yes               bool
 	)
 	c := &cobra.Command{
 		Use:   "auto-topup-set",
@@ -202,6 +203,15 @@ func (a *App) newAccountAutoTopupSetCmd() *cobra.Command {
 			if req.Enabled == nil && req.Threshold == nil && req.Amount == nil && !dryRun {
 				return errors.New("specify at least one of --enabled, --threshold, or --amount")
 			}
+			if req.Enabled != nil && *req.Enabled && !dryRun {
+				ok, err := requireActionConfirm(cmd, yes, "Enable auto top-up? This lets the account charge your saved payment method automatically.")
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return nil
+				}
+			}
 			cfg, err := a.client().SetAutoTopup(cmd.Context(), req)
 			if err != nil {
 				return err
@@ -218,6 +228,7 @@ func (a *App) newAccountAutoTopupSetCmd() *cobra.Command {
 	f.IntVar(&threshold, "threshold", 0, "balance in cents below which a top-up fires")
 	f.IntVar(&amount, "amount", 0, "top-up amount in cents")
 	f.BoolVar(&dryRun, "dry-run", false, "validate only; change nothing")
+	f.BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	return c
 }
 

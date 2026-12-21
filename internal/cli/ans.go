@@ -585,7 +585,7 @@ func (a *App) newANSRevokeCmd() *cobra.Command {
 }
 
 func (a *App) newANSEnableDNSSECCmd() *cobra.Command {
-	var dryRun bool
+	var dryRun, yes bool
 	c := &cobra.Command{
 		Use:   "enable-dnssec <agentId>",
 		Short: "Turn on DNSSEC for an agent's domain",
@@ -593,6 +593,15 @@ func (a *App) newANSEnableDNSSECCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.requireCreds(); err != nil {
 				return err
+			}
+			if !dryRun {
+				ok, err := requireActionConfirm(cmd, yes, fmt.Sprintf("Turn on DNSSEC for AI agent %s? A mismatch breaks resolution for its domain.", args[0]))
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return nil
+				}
 			}
 			res, err := a.client().ANS.EnableDNSSEC(cmd.Context(), args[0], dryRun)
 			if err != nil {
@@ -614,6 +623,7 @@ func (a *App) newANSEnableDNSSECCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "check the request and return what would happen without enabling DNSSEC")
+	c.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	return c
 }
 
@@ -621,6 +631,7 @@ func (a *App) newANSRotateIdentityCmd() *cobra.Command {
 	var (
 		csrFile string
 		dryRun  bool
+		yes     bool
 	)
 	c := &cobra.Command{
 		Use:   "rotate-identity <agentId>",
@@ -629,6 +640,15 @@ func (a *App) newANSRotateIdentityCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.requireCreds(); err != nil {
 				return err
+			}
+			if !dryRun {
+				ok, err := requireActionConfirm(cmd, yes, fmt.Sprintf("Re-issue the identity certificate for AI agent %s?", args[0]))
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return nil
+				}
 			}
 			csr, err := os.ReadFile(csrFile)
 			if err != nil {
@@ -659,6 +679,7 @@ func (a *App) newANSRotateIdentityCmd() *cobra.Command {
 	f := c.Flags()
 	f.StringVar(&csrFile, "csr-file", "", "path to the new identity certificate request PEM (required)")
 	f.BoolVar(&dryRun, "dry-run", false, "check the request and return what would happen without rotating")
+	f.BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	_ = c.MarkFlagRequired("csr-file")
 	return c
 }
