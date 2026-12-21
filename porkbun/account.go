@@ -3,6 +3,7 @@ package porkbun
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strconv"
 )
 
@@ -197,20 +198,20 @@ type InvoiceList struct {
 }
 
 func (c *Client) Invoices(ctx context.Context, opts *InvoiceListOptions) (*InvoiceList, error) {
-	body := map[string]any{}
+	q := url.Values{}
 	if opts != nil {
 		if opts.Year > 0 {
-			body["year"] = opts.Year
+			q.Set("year", strconv.Itoa(opts.Year))
 		}
 		if opts.Start > 0 {
-			body["start"] = opts.Start
+			q.Set("start", strconv.Itoa(opts.Start))
 		}
 		if opts.Limit > 0 {
-			body["limit"] = opts.Limit
+			q.Set("limit", strconv.Itoa(opts.Limit))
 		}
 	}
 	var r InvoiceList
-	if err := c.do(ctx, "/account/invoices", body, &r); err != nil {
+	if err := c.doGet(ctx, "/account/invoices", q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -258,7 +259,7 @@ func (c *Client) Invoice(ctx context.Context, orderID int) (*InvoiceDetail, erro
 		apiStatus
 		Invoice InvoiceDetail `json:"invoice"`
 	}
-	if err := c.do(ctx, "/account/invoice/"+seg(strconv.Itoa(orderID)), nil, &r); err != nil {
+	if err := c.doGet(ctx, "/account/invoice/"+seg(strconv.Itoa(orderID)), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r.Invoice, nil
@@ -276,7 +277,7 @@ type InvoicePDF struct {
 
 func (c *Client) InvoicePDF(ctx context.Context, orderID int) (*InvoicePDF, error) {
 	var r InvoicePDF
-	if err := c.do(ctx, "/account/invoicePdf/"+seg(strconv.Itoa(orderID)), nil, &r); err != nil {
+	if err := c.doGet(ctx, "/account/invoicePdf/"+seg(strconv.Itoa(orderID)), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -374,7 +375,7 @@ type CryptoTopupStatus struct {
 
 func (c *Client) TopupCryptoStatus(ctx context.Context, checkoutID string) (*CryptoTopupStatus, error) {
 	var r CryptoTopupStatus
-	if err := c.do(ctx, "/account/topupCryptoStatus/"+seg(checkoutID), nil, &r); err != nil {
+	if err := c.doGet(ctx, "/account/topupCryptoStatus/"+seg(checkoutID), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil

@@ -270,13 +270,6 @@ type ANSVerifyManifestResult struct {
 	Cached         bool               `json:"cached"`
 }
 
-func ansPathQuery(path string, values url.Values) string {
-	if enc := values.Encode(); enc != "" {
-		return path + "?" + enc
-	}
-	return path
-}
-
 func (s *ANSService) ListAll(ctx context.Context) ([]ANSAgent, error) {
 	var r struct {
 		apiStatus
@@ -312,7 +305,7 @@ func (s *ANSService) Check(ctx context.Context, agentID string) (*ANSCheckResult
 
 func (s *ANSService) Certificates(ctx context.Context, agentID string) (*ANSCertificatesResult, error) {
 	var r ANSCertificatesResult
-	if err := s.client.do(ctx, "/ans/certificates/"+seg(agentID), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/ans/certificates/"+seg(agentID), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -380,7 +373,7 @@ func (s *ANSService) VerifyHost(ctx context.Context, host, version string) (*ANS
 		q.Set("version", version)
 	}
 	var r ANSVerifyHostResult
-	if err := s.client.do(ctx, ansPathQuery("/ans/verifyHost/"+seg(host), q), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/ans/verifyHost/"+seg(host), q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -393,7 +386,7 @@ func (s *ANSService) VerifyArtifact(ctx context.Context, rawURL string, fresh bo
 		q.Set("fresh", "1")
 	}
 	var r ANSVerifyArtifactResult
-	if err := s.client.do(ctx, ansPathQuery("/ans/verifyArtifact", q), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/ans/verifyArtifact", q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -409,7 +402,7 @@ func (s *ANSService) VerifyManifest(ctx context.Context, in ANSVerifyManifestInp
 		q.Set("fresh", "1")
 	}
 	var r ANSVerifyManifestResult
-	if err := s.client.do(ctx, ansPathQuery("/ans/verifyManifest", q), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/ans/verifyManifest", q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil

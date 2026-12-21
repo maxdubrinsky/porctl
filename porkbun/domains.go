@@ -279,7 +279,7 @@ func (s *DomainsService) GetContacts(ctx context.Context, domain string) (*Domai
 		apiStatus
 		Contacts *DomainContacts `json:"contacts"`
 	}
-	if err := s.client.do(ctx, "/domain/getContacts/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/domain/getContacts/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	if r.Contacts == nil {
@@ -325,7 +325,7 @@ type RegistrationRequirements struct {
 
 func (s *DomainsService) GetRegistrationRequirements(ctx context.Context, tld string) (*RegistrationRequirements, error) {
 	var r RegistrationRequirements
-	if err := s.client.do(ctx, "/domain/getRegistrationRequirements/"+seg(tld), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/domain/getRegistrationRequirements/"+seg(tld), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -345,7 +345,7 @@ type TransferSetupResult struct {
 
 func (s *DomainsService) GetTransferSetup(ctx context.Context, domain string) (*TransferSetupResult, error) {
 	var r TransferSetupResult
-	if err := s.client.do(ctx, "/domain/getTransferSetup/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/domain/getTransferSetup/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil

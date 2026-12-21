@@ -1,6 +1,10 @@
 package porkbun
 
-import "context"
+import (
+	"context"
+	"net/url"
+	"strconv"
+)
 
 type AftermarketService struct {
 	client *Client
@@ -42,21 +46,22 @@ type AftermarketSearchResult struct {
 }
 
 func (s *AftermarketService) Search(ctx context.Context, opts AftermarketSearchOptions) (*AftermarketSearchResult, error) {
-	body := map[string]any{"query": opts.Query}
+	q := url.Values{}
+	q.Set("query", opts.Query)
 	if opts.TLD != "" {
-		body["tld"] = opts.TLD
+		q.Set("tld", opts.TLD)
 	}
 	if opts.SaleType != "" {
-		body["saleType"] = opts.SaleType
+		q.Set("saleType", opts.SaleType)
 	}
 	if opts.PriceMin > 0 {
-		body["priceMin"] = opts.PriceMin
+		q.Set("priceMin", strconv.Itoa(opts.PriceMin))
 	}
 	if opts.PriceMax > 0 {
-		body["priceMax"] = opts.PriceMax
+		q.Set("priceMax", strconv.Itoa(opts.PriceMax))
 	}
 	if opts.Limit > 0 {
-		body["limit"] = opts.Limit
+		q.Set("limit", strconv.Itoa(opts.Limit))
 	}
 	var r struct {
 		apiStatus
@@ -68,7 +73,7 @@ func (s *AftermarketService) Search(ctx context.Context, opts AftermarketSearchO
 		SourcesUnavailable []string             `json:"sourcesUnavailable"`
 		Note               string               `json:"note"`
 	}
-	if err := s.client.do(ctx, "/aftermarket/search", body, &r); err != nil {
+	if err := s.client.doGet(ctx, "/aftermarket/search", q, &r); err != nil {
 		return nil, err
 	}
 	listings := r.Listings

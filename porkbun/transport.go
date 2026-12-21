@@ -28,16 +28,44 @@ type apiStatus struct {
 // body as JSON with credentials merged in, and decodes a successful response
 // into out. Both body and out may be nil.
 func (c *Client) do(ctx context.Context, path string, body, out any) error {
-	payload, err := c.authBody(body)
-	if err != nil {
-		return fmt.Errorf("porkbun: encode request: %w", err)
+	return c.doMethod(ctx, http.MethodPost, path, body, out)
+}
+
+func (c *Client) doGet(ctx context.Context, path string, query url.Values, out any) error {
+	if enc := query.Encode(); enc != "" {
+		if strings.Contains(path, "?") {
+			path += "&" + enc
+		} else {
+			path += "?" + enc
+		}
+	}
+	return c.doMethod(ctx, http.MethodGet, path, nil, out)
+}
+
+func (c *Client) doMethod(ctx context.Context, method, path string, body, out any) error {
+	var reader io.Reader
+	if method == http.MethodPost {
+		payload, err := c.authBody(body)
+		if err != nil {
+			return fmt.Errorf("porkbun: encode request: %w", err)
+		}
+		reader = bytes.NewReader(payload)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
 	if err != nil {
 		return fmt.Errorf("porkbun: build request: %w", err)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if method == http.MethodPost {
+		req.Header.Set("Content-Type", "application/json")
+	} else {
+		if c.apiKey != "" {
+			req.Header.Set("X-API-Key", c.apiKey)
+		}
+		if c.secretKey != "" {
+			req.Header.Set("X-Secret-API-Key", c.secretKey)
+		}
+	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.userAgent)
 

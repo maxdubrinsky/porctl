@@ -2,6 +2,7 @@ package porkbun
 
 import (
 	"context"
+	"net/url"
 	"strconv"
 )
 
@@ -100,7 +101,7 @@ func (s *WebhookService) List(ctx context.Context) ([]WebhookEndpoint, error) {
 		apiStatus
 		Endpoints []WebhookEndpoint `json:"endpoints"`
 	}
-	if err := s.client.do(ctx, "/webhook/list", nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/webhook/list", nil, &r); err != nil {
 		return nil, err
 	}
 	return r.Endpoints, nil
@@ -108,7 +109,7 @@ func (s *WebhookService) List(ctx context.Context) ([]WebhookEndpoint, error) {
 
 func (s *WebhookService) Get(ctx context.Context, id int) (*WebhookEndpoint, error) {
 	var r webhookEndpointResponse
-	if err := s.client.do(ctx, "/webhook/get/"+seg(strconv.Itoa(id)), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/webhook/get/"+seg(strconv.Itoa(id)), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r.Endpoint, nil
@@ -164,21 +165,21 @@ func (s *WebhookService) Resend(ctx context.Context, id int) (*WebhookResendResu
 }
 
 func (s *WebhookService) Deliveries(ctx context.Context, in WebhookDeliveriesInput) (*WebhookDeliveries, error) {
-	body := map[string]any{}
+	q := url.Values{}
 	if in.EndpointID > 0 {
-		body["endpointId"] = in.EndpointID
+		q.Set("endpointId", strconv.Itoa(in.EndpointID))
 	}
 	if in.Status != "" {
-		body["status"] = in.Status
+		q.Set("status", in.Status)
 	}
 	if in.Start > 0 {
-		body["start"] = in.Start
+		q.Set("start", strconv.Itoa(in.Start))
 	}
 	if in.Limit > 0 {
-		body["limit"] = in.Limit
+		q.Set("limit", strconv.Itoa(in.Limit))
 	}
 	var r WebhookDeliveries
-	if err := s.client.do(ctx, "/webhook/deliveries", body, &r); err != nil {
+	if err := s.client.doGet(ctx, "/webhook/deliveries", q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -189,7 +190,7 @@ func (s *WebhookService) Delivery(ctx context.Context, id int) (*WebhookDelivery
 		apiStatus
 		Delivery WebhookDelivery `json:"delivery"`
 	}
-	if err := s.client.do(ctx, "/webhook/delivery/"+seg(strconv.Itoa(id)), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/webhook/delivery/"+seg(strconv.Itoa(id)), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r.Delivery, nil
@@ -200,7 +201,7 @@ func (s *WebhookService) EventTypes(ctx context.Context) ([]string, error) {
 		apiStatus
 		EventTypes []string `json:"eventTypes"`
 	}
-	if err := s.client.do(ctx, "/webhook/eventTypes", nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/webhook/eventTypes", nil, &r); err != nil {
 		return nil, err
 	}
 	return r.EventTypes, nil

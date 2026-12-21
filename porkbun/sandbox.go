@@ -3,6 +3,7 @@ package porkbun
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -85,7 +86,7 @@ type MockDirectory struct {
 
 func (s *SandboxService) MockList(ctx context.Context) (*MockDirectory, error) {
 	var r MockDirectory
-	if err := s.client.do(ctx, "/mock", nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/mock", nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -98,14 +99,17 @@ func (s *SandboxService) MockGet(ctx context.Context, path, status string) (map[
 	}
 	parts := strings.Split(trimmed, "/")
 	for i, p := range parts {
+		if p == "" || p == "." || p == ".." || strings.Contains(p, "\\") {
+			return nil, fmt.Errorf("porkbun: invalid mock path %q", path)
+		}
 		parts[i] = seg(p)
 	}
-	body := map[string]any{}
+	q := url.Values{}
 	if status != "" {
-		body["status"] = status
+		q.Set("status", status)
 	}
 	var out map[string]any
-	if err := s.client.do(ctx, "/mock/"+strings.Join(parts, "/"), body, &out); err != nil {
+	if err := s.client.doGet(ctx, "/mock/"+strings.Join(parts, "/"), q, &out); err != nil {
 		return nil, err
 	}
 	return out, nil

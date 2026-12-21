@@ -1,6 +1,10 @@
 package porkbun
 
-import "context"
+import (
+	"context"
+	"net/url"
+	"strconv"
+)
 
 type CloseoutService struct {
 	client *Client
@@ -55,8 +59,42 @@ type CloseoutSearchResult struct {
 }
 
 func (s *CloseoutService) Search(ctx context.Context, in CloseoutSearchInput) (*CloseoutSearchResult, error) {
+	q := url.Values{}
+	if in.Query != "" {
+		q.Set("query", in.Query)
+	}
+	if in.TLD != "" {
+		q.Set("tld", in.TLD)
+	}
+	if in.NameLength != nil {
+		q.Set("nameLength", strconv.Itoa(*in.NameLength))
+	}
+	if in.AgeMin != nil {
+		q.Set("ageMin", strconv.Itoa(*in.AgeMin))
+	}
+	if in.AgeMax != nil {
+		q.Set("ageMax", strconv.Itoa(*in.AgeMax))
+	}
+	if in.PriceMin != nil {
+		q.Set("priceMin", strconv.Itoa(*in.PriceMin))
+	}
+	if in.PriceMax != nil {
+		q.Set("priceMax", strconv.Itoa(*in.PriceMax))
+	}
+	if in.SortName != "" {
+		q.Set("sortName", in.SortName)
+	}
+	if in.SortDirection != "" {
+		q.Set("sortDirection", in.SortDirection)
+	}
+	if in.Start != nil {
+		q.Set("start", strconv.Itoa(*in.Start))
+	}
+	if in.Limit != nil {
+		q.Set("limit", strconv.Itoa(*in.Limit))
+	}
 	var r CloseoutSearchResult
-	if err := s.client.do(ctx, "/closeout/search", in, &r); err != nil {
+	if err := s.client.doGet(ctx, "/closeout/search", q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -70,7 +108,7 @@ type CloseoutGetResult struct {
 
 func (s *CloseoutService) Get(ctx context.Context, domain string) (*CloseoutGetResult, error) {
 	var r CloseoutGetResult
-	if err := s.client.do(ctx, "/closeout/get/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/closeout/get/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil

@@ -234,7 +234,7 @@ func (s *CloudflareService) GetConnection(ctx context.Context) (*CloudflareConne
 		apiStatus
 		CloudflareConnection
 	}
-	if err := s.client.do(ctx, "/cloudflare/getConnection", nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/cloudflare/getConnection", nil, &r); err != nil {
 		return nil, err
 	}
 	return &r.CloudflareConnection, nil
@@ -246,7 +246,7 @@ func (s *CloudflareService) Inventory(ctx context.Context) (*CloudflareInventory
 		Domains []CloudflareInventoryDomain `json:"domains"`
 		Counts  map[string]int              `json:"counts"`
 	}
-	if err := s.client.do(ctx, "/cloudflare/inventory", nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/cloudflare/inventory", nil, &r); err != nil {
 		return nil, err
 	}
 	return &CloudflareInventory{Domains: r.Domains, Counts: r.Counts}, nil
@@ -259,7 +259,7 @@ func (s *CloudflareService) Preview(ctx context.Context, domain string) (*Cloudf
 		Records []CloudflarePreviewRecord `json:"records"`
 		Skipped []CloudflarePreviewRecord `json:"skipped"`
 	}
-	if err := s.client.do(ctx, "/cloudflare/preview/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/cloudflare/preview/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return &CloudflarePreview{Domain: r.Domain, Records: r.Records, Skipped: r.Skipped}, nil
@@ -292,7 +292,7 @@ func (s *CloudflareService) Get(ctx context.Context, domain string) (*Cloudflare
 		apiStatus
 		Queue CloudflareMove `json:"queue"`
 	}
-	if err := s.client.do(ctx, "/cloudflare/get/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/cloudflare/get/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r.Queue, nil
@@ -304,7 +304,7 @@ func (s *CloudflareService) GetQueue(ctx context.Context) (*CloudflareQueue, err
 		Queue  []CloudflareMove `json:"queue"`
 		Counts map[string]int   `json:"counts"`
 	}
-	if err := s.client.do(ctx, "/cloudflare/getQueue", nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/cloudflare/getQueue", nil, &r); err != nil {
 		return nil, err
 	}
 	return &CloudflareQueue{Queue: r.Queue, Counts: r.Counts}, nil
@@ -315,7 +315,7 @@ func (s *CloudflareService) GetRecords(ctx context.Context, domain string) ([]Cl
 		apiStatus
 		Records []CloudflareRecord `json:"records"`
 	}
-	if err := s.client.do(ctx, "/cloudflare/getRecords/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/cloudflare/getRecords/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return r.Records, nil
@@ -328,7 +328,7 @@ func (s *CloudflareService) GetZone(ctx context.Context, domain string) (*Cloudf
 		PublicNameservers  []string           `json:"publicNameservers"`
 		NameserversDrifted FlexBool           `json:"nameserversDrifted"`
 	}
-	if err := s.client.do(ctx, "/cloudflare/getZone/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/cloudflare/getZone/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return &CloudflareZone{
@@ -348,7 +348,7 @@ func (s *CloudflareService) GetZoneSettings(ctx context.Context, domain string) 
 		DevelopmentMode        string `json:"development_mode"`
 		CacheLevel             string `json:"cache_level"`
 	}
-	if err := s.client.do(ctx, "/cloudflare/getZoneSettings/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/cloudflare/getZoneSettings/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return &CloudflareZoneSettings{

@@ -119,7 +119,7 @@ type ScanResult struct {
 
 func (s *DNSService) History(ctx context.Context, domain string) (*HistoryResult, error) {
 	var r HistoryResult
-	if err := s.client.do(ctx, "/dns/history/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/dns/history/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -127,19 +127,19 @@ func (s *DNSService) History(ctx context.Context, domain string) (*HistoryResult
 
 func (s *DNSService) Diff(ctx context.Context, domain string, snapshotID int) (*DiffResult, error) {
 	var r DiffResult
-	if err := s.client.do(ctx, "/dns/diff/"+seg(domain)+"/"+strconv.Itoa(snapshotID), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/dns/diff/"+seg(domain)+"/"+strconv.Itoa(snapshotID), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
 }
 
 func (s *DNSService) Preflight(ctx context.Context, domain, intent string) (*PreflightResult, error) {
-	path := "/dns/preflight/" + seg(domain)
+	q := url.Values{}
 	if intent != "" {
-		path += "?intent=" + url.QueryEscape(intent)
+		q.Set("intent", intent)
 	}
 	var r PreflightResult
-	if err := s.client.do(ctx, path, nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/dns/preflight/"+seg(domain), q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -147,7 +147,7 @@ func (s *DNSService) Preflight(ctx context.Context, domain, intent string) (*Pre
 
 func (s *DNSService) Scan(ctx context.Context, domain string) (*ScanResult, error) {
 	var r ScanResult
-	if err := s.client.do(ctx, "/dns/scan/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/dns/scan/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil

@@ -1,6 +1,9 @@
 package porkbun
 
-import "context"
+import (
+	"context"
+	"net/url"
+)
 
 type HostingService struct {
 	client *Client
@@ -506,7 +509,7 @@ func (s *HostingService) Plans(ctx context.Context) ([]HostingPlan, error) {
 		apiStatus
 		Plans []HostingPlan `json:"plans"`
 	}
-	if err := s.client.do(ctx, "/hosting/plans", nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/hosting/plans", nil, &r); err != nil {
 		return nil, err
 	}
 	return r.Plans, nil
@@ -517,7 +520,7 @@ func (s *HostingService) Get(ctx context.Context, domain string) (*Hosting, erro
 		apiStatus
 		Hosting *Hosting `json:"hosting"`
 	}
-	if err := s.client.do(ctx, "/hosting/get/"+seg(domain), nil, &r); err != nil {
+	if err := s.client.doGet(ctx, "/hosting/get/"+seg(domain), nil, &r); err != nil {
 		return nil, err
 	}
 	return r.Hosting, nil
@@ -708,12 +711,12 @@ func (s *HostingService) ReissueSSL(ctx context.Context, domain string, dryRun b
 }
 
 func (s *HostingService) ListFiles(ctx context.Context, domain, path string) (*HostingFilesResult, error) {
-	var body any
+	q := url.Values{}
 	if path != "" {
-		body = map[string]any{"path": path}
+		q.Set("path", path)
 	}
 	var r HostingFilesResult
-	if err := s.client.do(ctx, "/hosting/files/"+seg(domain), body, &r); err != nil {
+	if err := s.client.doGet(ctx, "/hosting/files/"+seg(domain), q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -763,12 +766,12 @@ func (s *HostingService) CreateWPCredentials(ctx context.Context, domain string,
 }
 
 func (s *HostingService) GetWPCredentials(ctx context.Context, domain, wpUser string) (*HostingWPCredentialList, error) {
-	var body any
+	q := url.Values{}
 	if wpUser != "" {
-		body = map[string]any{"wpUser": wpUser}
+		q.Set("wpUser", wpUser)
 	}
 	var r HostingWPCredentialList
-	if err := s.client.do(ctx, "/hosting/getWpCredentials/"+seg(domain), body, &r); err != nil {
+	if err := s.client.doGet(ctx, "/hosting/getWpCredentials/"+seg(domain), q, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil

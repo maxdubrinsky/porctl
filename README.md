@@ -6,7 +6,7 @@ Manage domains, DNS, nameservers, URL forwarding, glue records, DNSSEC, and SSL 
 
 ## Features
 
-- **Full Porkbun coverage** — domains, DNS, nameservers, URL forwarding, glue records, DNSSEC, SSL, pricing.
+- **Full Porkbun coverage** — domains (including contacts, transfers, bulk checks, aftermarket), DNS (records, history, preflight, scan, import, restore), nameservers, URL forwarding, glue records, DNSSEC, SSL, pricing, account top-up and invoices, email, webhooks, hosting, Cloudflare zone moves, Link in Bio, ANS agents, API key shares, closeouts, sandbox.
 - **`dns edit`** — open a domain's DNS as a zone file (or YAML) in `$EDITOR`, then diff, plan, and apply. Records keep their IDs across edits; no churn.
 - **Two output formats** — aligned tables by default, `-o json` everywhere for scripting and `jq`.
 - **MCP server built in** — `porctl mcp` exposes read-only Porkbun tools over stdio to any MCP client (Claude, etc.).
@@ -96,6 +96,19 @@ Run `porctl <command> --help` for full flag listings. Every command accepts the 
 | `glue update <domain> <host> <ip>...` | Replace a glue record's IPs | `porctl glue update example.com ns1 5.6.7.8` |
 | `glue delete <domain> <host>` | Delete a glue record | `porctl glue delete example.com ns1` |
 | `ssl get <domain>` | Download the issued SSL bundle | `porctl ssl get example.com --out-dir ./certs` |
+| `account` | Show balance and spend guards; subcommands cover top-up, invoices, verification, auto-topup | `porctl account invoices` |
+| `dns history\|diff\|preflight\|scan\|import\|restore` | Zone restore points, diff, preflight checks, scans, bulk import, restore | `porctl dns history example.com` |
+| `domain check-bulk\|contacts\|requirements\|transfer-*` | Bulk availability, contacts, TLD requirements, transfer setup and lifecycle | `porctl domain contacts example.com` |
+| `webhook list\|get\|create\|update\|delete\|test\|...` | Webhook endpoints, deliveries, event types, secrets | `porctl webhook list` |
+| `cloudflare connect\|inventory\|preview\|...` | Cloudflare zone move queue, preview, rollback, records and settings | `porctl cloudflare inventory` |
+| `hosting plans\|get\|deploy\|...` | Hosting plans, static and WordPress sites, staging, backups, files | `porctl hosting plans` |
+| `linkinbio get\|create\|add-link\|...` | Link in Bio page, links, profile, appearance, settings | `porctl linkinbio get example.com` |
+| `ans list\|get\|register\|search\|verify-*` | AI agent registration, certificates, verification, directory search | `porctl ans list` |
+| `email forwards\|mailboxes\|...` | Email forwards and mailboxes | `porctl email mailboxes example.com` |
+| `apikey shares\|share\|revoke\|...` | API key site shares | `porctl apikey shares` |
+| `closeout search\|get\|buy` | Expired-domain closeout search and purchase | `porctl closeout search --query example` |
+| `aftermarket search` | Aftermarket domain listings | `porctl aftermarket search example` |
+| `sandbox reset\|topup\|trigger-webhook\|mock\|mock-get` | API sandbox and mock server helpers | `porctl sandbox mock` |
 | `mcp` | Run the MCP server over stdio | `porctl mcp` |
 
 `domain`/`forward`/`list` accept aliases (`domains`, `forwarding`, `ls`, `rm`). Mutating commands (`delete`, `dns edit`) prompt for confirmation; pass `-y`/`--yes` to skip.
@@ -219,20 +232,20 @@ porctl dns list example.com -t A -o json | jq '.[] | {name, content}'
 
 ### Tools (all read-only)
 
-| Tool | Description |
+64 read-only tools across these families:
+
+| Family | Tools |
 | --- | --- |
-| `porkbun_ping` | Verify credentials and return the caller's public IP. |
-| `porkbun_pricing_get` | Default domain pricing (registration, renewal, transfer) keyed by TLD. |
-| `porkbun_domain_list` | List all domains, with status, expiry, and settings. |
-| `porkbun_domain_get` | Metadata for one domain: status, expiry, auto-renew, WHOIS privacy, security lock, API access. |
-| `porkbun_domain_check` | Check whether a domain is available to register, with pricing. |
-| `porkbun_ns_get` | Authoritative nameservers for a domain. |
-| `porkbun_dns_list` | List DNS records, optionally filtered by type and/or subdomain. |
-| `porkbun_dns_get` | A single DNS record by its numeric ID. |
-| `porkbun_dnssec_list` | Registry DNSSEC (DS / key data) records for a domain. |
-| `porkbun_forward_list` | Active URL forwards, with destination, redirect type, path/wildcard settings. |
-| `porkbun_glue_list` | Glue records (host objects) with their IPv4/IPv6 addresses. |
-| `porkbun_ssl_retrieve` | The issued SSL bundle (chain, private key, public key) for a domain. |
+| Core | `porkbun_ping`, `porkbun_pricing_get`, `porkbun_ssl_retrieve` |
+| Account | `porkbun_account`, `porkbun_account_autotopup`, `porkbun_account_invoices`, `porkbun_account_invoice`, `porkbun_account_invoice_pdf`, `porkbun_account_topup_crypto_status` |
+| Domains | `porkbun_domain_list`, `porkbun_domain_get`, `porkbun_domain_check`, `porkbun_domain_check_bulk`, `porkbun_domain_get_contacts`, `porkbun_domain_get_registration_requirements`, `porkbun_domain_get_transfer_setup`, `porkbun_ns_get`, `porkbun_aftermarket_search`, `porkbun_closeout_search`, `porkbun_closeout_get` |
+| DNS | `porkbun_dns_list`, `porkbun_dns_get`, `porkbun_dns_history`, `porkbun_dns_diff`, `porkbun_dns_preflight`, `porkbun_dns_scan`, `porkbun_dnssec_list`, `porkbun_forward_list`, `porkbun_glue_list` |
+| Email / webhooks | `porkbun_email_list_forwards`, `porkbun_email_list_mailboxes`, `porkbun_webhook_list`, `porkbun_webhook_get`, `porkbun_webhook_deliveries`, `porkbun_webhook_delivery`, `porkbun_webhook_event_types` |
+| Cloudflare | `porkbun_cloudflare_get_connection`, `porkbun_cloudflare_inventory`, `porkbun_cloudflare_preview`, `porkbun_cloudflare_get`, `porkbun_cloudflare_get_queue`, `porkbun_cloudflare_get_records`, `porkbun_cloudflare_get_zone`, `porkbun_cloudflare_get_zone_settings` |
+| Hosting | `porkbun_hosting_plans`, `porkbun_hosting_get`, `porkbun_hosting_backups`, `porkbun_hosting_files`, `porkbun_hosting_get_file`, `porkbun_hosting_get_staging`, `porkbun_hosting_get_wp_credentials`, `porkbun_hosting_manifest` |
+| Link in Bio | `porkbun_linkinbio_get` |
+| ANS | `porkbun_ans_list`, `porkbun_ans_get`, `porkbun_ans_check`, `porkbun_ans_certificates`, `porkbun_ans_search`, `porkbun_ans_verify_host`, `porkbun_ans_verify_artifact`, `porkbun_ans_verify_manifest` |
+| API keys / sandbox | `porkbun_apikey_shares`, `porkbun_sandbox_mock_list`, `porkbun_sandbox_mock_get` |
 
 The MCP surface is deliberately read-only — it exposes no record-mutating or money operations. Use the CLI directly for changes.
 
@@ -249,7 +262,7 @@ To make spend **structurally impossible**:
 
 With $0 credit and no top-up, there is simply nothing for an API caller to spend, regardless of what keys leak.
 
-On top of that, `porctl` itself **exposes no money operations** — there are no buy/renew/transfer commands in the CLI, and the MCP server is read-only. The worst a `porctl`-driven agent can do is misconfigure DNS, which is recoverable. Still, scope keys to only the domains you intend to manage (API access is per-domain), and prefer the read-only MCP server when an agent only needs to look.
+On top of that, the MCP server is read-only, `--read-only` / `PORCTL_READONLY` refuses every mutating CLI command, and spend/delete commands require confirmation (or `--yes`). The CLI does expose money-moving commands (closeout purchases, account top-ups, hosting and mailbox purchases, transfer steps), so when an agent only needs to look, use the read-only MCP server or run the CLI with `--read-only`. Still, scope keys to only the domains you intend to manage (API access is per-domain).
 
 > `porctl` also has a `--read-only` mode (flag, `PORCTL_READONLY`, or `read_only` in the config file) to disable all mutations on the CLI, and `porctl account` to inspect your balance, enforced spend limit, and auto-topup settings.
 
