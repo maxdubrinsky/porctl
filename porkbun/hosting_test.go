@@ -38,6 +38,28 @@ func hostingReq(t *testing.T, r *http.Request, wantPath, wantJSON string) map[st
 	return got
 }
 
+func hostingGetReq(t *testing.T, r *http.Request, wantPath string, wantQuery map[string]string) {
+	t.Helper()
+	if r.Method != http.MethodGet {
+		t.Errorf("method = %s, want GET", r.Method)
+	}
+	if r.URL.Path != wantPath {
+		t.Errorf("path = %s, want %s", r.URL.Path, wantPath)
+	}
+	if r.Header.Get("X-API-Key") != "pk1_test" || r.Header.Get("X-Secret-API-Key") != "sk1_secret" {
+		t.Errorf("credentials not injected: %v", r.Header)
+	}
+	q := r.URL.Query()
+	if len(q) != len(wantQuery) {
+		t.Errorf("query = %v, want %v", q, wantQuery)
+	}
+	for k, v := range wantQuery {
+		if got := q.Get(k); got != v {
+			t.Errorf("query[%q] = %q, want %q", k, got, v)
+		}
+	}
+}
+
 func hostingNoKey(t *testing.T, got map[string]any, keys ...string) {
 	t.Helper()
 	for _, k := range keys {
@@ -51,10 +73,7 @@ func hostingTestPtr(s string) *string { return &s }
 
 func TestHostingPlans(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		got := hostingReq(t, r, "/hosting/plans", "")
-		if len(got) != 2 {
-			t.Errorf("body = %v, want only credentials", got)
-		}
+		hostingGetReq(t, r, "/hosting/plans", nil)
 		io.WriteString(w, `{"status":"SUCCESS","plans":[{"product":"secureStaticHosting","plan":"monthly","sku":"PIXIESECURESTATICM2","interval":"month","price":300,"priceFormatted":"$3.00/month","trialDays":15,"name":"Static","features":{"bandwidth":0},"productName":"Secure Static Hosting","displayName":"Secure Static Hosting - Monthly","bestFor":"sites built as files","featuresText":["unmetered bandwidth"]}]}`)
 	})
 	plans, err := c.Hosting.Plans(context.Background())
@@ -78,10 +97,7 @@ func TestHostingPlans(t *testing.T) {
 
 func TestHostingGet(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		got := hostingReq(t, r, "/hosting/get/example.com", "")
-		if len(got) != 2 {
-			t.Errorf("body = %v, want only credentials", got)
-		}
+		hostingGetReq(t, r, "/hosting/get/example.com", nil)
 		io.WriteString(w, `{"status":"SUCCESS","hosting":{"domain":"example.com","product":"cloudWordPress","status":"ACTIVE","plan":"monthly","server":"s1","isTrial":true,"autoRenew":true,"expireDate":"2027-01-01","pendingRetire":false,"cost":{"amount":1200,"formatted":"$12.00","interval":"month"},"wordpress":{"restUrl":"https://example.com/wp-json/","adminUrl":"https://example.com/wp-admin/","site":{"siteId":42,"phpVersion":"8.4","availablePhpVersions":["8.3","8.4"],"wordPressVersion":"latest","ssl":{"issued":true,"expiresAt":"2027-02-01"},"storage":{"usedBytes":1024,"quotaBytes":10240,"percentUsed":10.5,"note":"fresh"},"searchVisibility":{"visible":false,"checkedAt":"2026-01-01"},"staging":{"url":"https://example.stagebun.com","status":"ACTIVE","operation":"CREATE","operationState":"done"},"operations":[{"id":7,"type":"restore","target":"live","state":"done","createdAt":"2026-01-01","updatedAt":"2026-01-02","error":"boom"}]}}}}`)
 	})
 	h, err := c.Hosting.Get(context.Background(), "example.com")
@@ -120,7 +136,7 @@ func TestHostingGet(t *testing.T) {
 
 func TestHostingGetNone(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		hostingReq(t, r, "/hosting/get/none.example", "")
+		hostingGetReq(t, r, "/hosting/get/none.example", nil)
 		io.WriteString(w, `{"status":"SUCCESS","hosting":null}`)
 	})
 	h, err := c.Hosting.Get(context.Background(), "none.example")
@@ -456,7 +472,7 @@ func TestHostingReissueSSL(t *testing.T) {
 
 func TestHostingListFiles(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		hostingReq(t, r, "/hosting/files/example.com", `{"path":"assets"}`)
+		hostingGetReq(t, r, "/hosting/files/example.com", map[string]string{"path": "assets"})
 		io.WriteString(w, `{"status":"SUCCESS","path":"assets","files":["logo.png","css/"]}`)
 	})
 	res, err := c.Hosting.ListFiles(context.Background(), "example.com", "assets")
@@ -579,7 +595,7 @@ func TestHostingCreateWPCredentials(t *testing.T) {
 
 func TestHostingGetWPCredentials(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		hostingReq(t, r, "/hosting/getWpCredentials/example.com", `{"wpUser":"porkbun-agent"}`)
+		hostingGetReq(t, r, "/hosting/getWpCredentials/example.com", map[string]string{"wpUser": "porkbun-agent"})
 		io.WriteString(w, `{"status":"SUCCESS","wpUser":"porkbun-agent","wpUsers":["porkbun-agent","admin"],"credentials":[{"uuid":"u-1","wpUser":"porkbun-agent","name":"agent","created":"2026-01-01","lastUsed":"2026-01-02"}]}`)
 	})
 	res, err := c.Hosting.GetWPCredentials(context.Background(), "example.com", "porkbun-agent")

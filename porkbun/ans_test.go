@@ -22,6 +22,16 @@ func ansBody(t *testing.T, r *http.Request) map[string]any {
 	return m
 }
 
+func ansGet(t *testing.T, r *http.Request, wantPath string) {
+	t.Helper()
+	if r.Method != http.MethodGet || r.URL.Path != wantPath {
+		t.Errorf("%s %s, want GET %s", r.Method, r.URL.Path, wantPath)
+	}
+	if r.Header.Get("X-API-Key") != "pk1_test" || r.Header.Get("X-Secret-API-Key") != "sk1_secret" {
+		t.Errorf("credentials not injected: %v", r.Header)
+	}
+}
+
 func TestANSListAll(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/ans/listAll" {
@@ -96,10 +106,7 @@ func TestANSCheck(t *testing.T) {
 
 func TestANSCertificates(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/ans/certificates/agent-1" {
-			t.Errorf("%s %s, want POST /ans/certificates/agent-1", r.Method, r.URL.Path)
-		}
-		ansBody(t, r)
+		ansGet(t, r, "/ans/certificates/agent-1")
 		io.WriteString(w, `{"status":"SUCCESS","agentId":"agent-1","ansName":"ans://v1.0.0.myagent.example.com","identityRootUrl":"https://tl.ans.porkbun.com/ca/identity-root.pem","identityCertificates":[{"fingerprint":"abcdef","certificatePEM":"-----BEGIN CERTIFICATE-----\nMII\n-----END CERTIFICATE-----","chainPEM":null,"x5c":"MIID","keyType":"EC prime256v1","signsWith":"ES256","validFrom":"2026-01-01T00:00:00Z","validTo":"2027-01-01T00:00:00Z","serialNumber":"01","issuer":"CN=ANS Identity Root","newest":true}],"note":"newest first"}`)
 	})
 
@@ -126,16 +133,13 @@ func TestANSVerifyHost(t *testing.T) {
 	calls := 0
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.Method != http.MethodPost || r.URL.Path != "/ans/verifyHost/myagent.example.com" {
-			t.Errorf("%s %s, want POST /ans/verifyHost/myagent.example.com", r.Method, r.URL.Path)
-		}
+		ansGet(t, r, "/ans/verifyHost/myagent.example.com")
 		if calls == 1 && r.URL.Query().Get("version") != "1.0.0" {
 			t.Errorf("version = %q, want 1.0.0", r.URL.Query().Get("version"))
 		}
 		if calls == 2 && r.URL.Query().Has("version") {
 			t.Errorf("version should be omitted, got %q", r.URL.Query().Get("version"))
 		}
-		ansBody(t, r)
 		io.WriteString(w, `{"status":"SUCCESS","host":"myagent.example.com","verdict":"PASS","proofs":{"identity":"pass","liveness":"pass","possession":"pass"},"log":{"host":"tl.ans.porkbun.com","registry":"Porkbun"},"ansName":"ans://v1.0.0.myagent.example.com","agentId":"agent-1","agentStatus":"ACTIVE","agentUrl":"https://myagent.example.com/mcp","endpoints":[{"profile":"ANS_TXT","protocol":"MCP","url":"https://myagent.example.com/mcp","port":443,"metadataUrl":"https://myagent.example.com/card.json"}],"expiresAt":"2027-01-01T00:00:00Z","identityCerts":[{"fingerprint":"abcd","notAfter":"2027-01-01T00:00:00Z","type":"X509-OV-CLIENT"}],"checks":[{"id":"badge","label":"Badge","result":"pass","severity":"verdict","detail":"ok"}],"warnings":[],"checkedAt":"2026-11-16 19:30:00 UTC","publicData":true,"cached":false}`)
 	})
 
@@ -168,9 +172,7 @@ func TestANSVerifyArtifact(t *testing.T) {
 	calls := 0
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		if r.Method != http.MethodPost || r.URL.Path != "/ans/verifyArtifact" {
-			t.Errorf("%s %s, want POST /ans/verifyArtifact", r.Method, r.URL.Path)
-		}
+		ansGet(t, r, "/ans/verifyArtifact")
 		q := r.URL.Query()
 		if q.Get("url") != "https://example.com/guides/brewing.html" {
 			t.Errorf("url = %q", q.Get("url"))
@@ -181,7 +183,6 @@ func TestANSVerifyArtifact(t *testing.T) {
 		if calls == 2 && q.Has("fresh") {
 			t.Errorf("fresh should be omitted, got %q", q.Get("fresh"))
 		}
-		ansBody(t, r)
 		io.WriteString(w, `{"status":"SUCCESS","url":"https://example.com/guides/brewing.html","provenance":"verified","discoveredVia":"marker","manifestUrl":"https://example.com/.well-known/apm.json","sha256":"11","expectedSha256":"11","signedBy":{"ansName":"ans://v1.0.0.myagent.example.com"},"manifestSignedBy":null,"identicalTo":null,"superseded":false,"pendingPublish":false,"agent":{"ansName":"ans://v1.0.0.myagent.example.com"},"manifest":{"version":"1"},"warnings":["cache miss"],"checkedAt":"2026-11-16 19:30:00 UTC","publicData":true,"cached":false}`)
 	})
 
@@ -206,9 +207,7 @@ func TestANSVerifyArtifact(t *testing.T) {
 
 func TestANSVerifyManifest(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/ans/verifyManifest" {
-			t.Errorf("%s %s, want POST /ans/verifyManifest", r.Method, r.URL.Path)
-		}
+		ansGet(t, r, "/ans/verifyManifest")
 		q := r.URL.Query()
 		if q.Get("url") != "https://example.com/.well-known/apm.json" {
 			t.Errorf("url = %q", q.Get("url"))
@@ -216,7 +215,6 @@ func TestANSVerifyManifest(t *testing.T) {
 		if q.Get("checkArtifacts") != "0" || q.Get("fresh") != "1" {
 			t.Errorf("query = %v", q)
 		}
-		ansBody(t, r)
 		io.WriteString(w, `{"status":"SUCCESS","authentic":true,"inconclusive":false,"manifestSha256":"22","manifestBytes":512,"artifactsOk":false,"pendingPublish":false,"superseded":false,"signedBy":{"ansName":"ans://v1.0.0.myagent.example.com","fingerprint":"fp1"},"agent":{"host":"myagent.example.com","ansName":"ans://v1.0.0.myagent.example.com","agentId":"agent-1"},"agentLive":true,"agentStatus":"ACTIVE","agentVerdict":"PASS","checks":[{"id":"signature","label":"Signature","result":"pass","detail":"ok"}],"artifacts":[{"name":"guide","href":"https://example.com/guide.html","expected":"aa","actual":"bb","result":"fail","detail":"hash mismatch"}],"warnings":["artifact changed"],"checkedAt":"2026-11-16 19:30:00 UTC","publicData":true,"cached":false}`)
 	})
 

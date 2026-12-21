@@ -18,6 +18,16 @@ func assertCloudflarePost(t *testing.T, r *http.Request, path string) {
 	}
 }
 
+func assertCloudflareGet(t *testing.T, r *http.Request, path string) {
+	t.Helper()
+	if r.Method != http.MethodGet {
+		t.Errorf("method = %s, want GET", r.Method)
+	}
+	if r.URL.Path != path {
+		t.Errorf("path = %s, want %s", r.URL.Path, path)
+	}
+}
+
 func decodeCloudflareBody(t *testing.T, r *http.Request) map[string]any {
 	t.Helper()
 	data, err := io.ReadAll(r.Body)
@@ -35,19 +45,19 @@ func TestCloudflareReadEndpoints(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/cloudflare/getConnection":
-			assertCloudflarePost(t, r, "/cloudflare/getConnection")
+			assertCloudflareGet(t, r, "/cloudflare/getConnection")
 			io.WriteString(w, `{"status":"SUCCESS","connected":true,"cfAccountId":"abc123","cfAccountName":"Acme","connectUrl":"https://porkbun.com/connect","nextStep":"authorize"}`)
 		case "/cloudflare/inventory":
-			assertCloudflarePost(t, r, "/cloudflare/inventory")
+			assertCloudflareGet(t, r, "/cloudflare/inventory")
 			io.WriteString(w, `{"status":"SUCCESS","domains":[{"domain":"example.com","state":"eligible","reason":"ready","zoneId":"z1"}],"counts":{"eligible":1}}`)
 		case "/cloudflare/preview/example.com":
-			assertCloudflarePost(t, r, "/cloudflare/preview/example.com")
+			assertCloudflareGet(t, r, "/cloudflare/preview/example.com")
 			io.WriteString(w, `{"status":"SUCCESS","domain":"example.com","records":[{"type":"A","name":"example.com","content":"1.2.3.4","ttl":600}],"skipped":[{"type":"SOA","name":"example.com","reason":"system"}]}`)
 		case "/cloudflare/getQueue":
-			assertCloudflarePost(t, r, "/cloudflare/getQueue")
+			assertCloudflareGet(t, r, "/cloudflare/getQueue")
 			io.WriteString(w, `{"status":"SUCCESS","queue":[{"domain":"example.com","status":"connected","message":"done","zoneId":"z1","cfAccountId":"abc123","previousNameservers":["p1"],"assignedNameservers":["a1"],"queuedAt":"t0","updatedAt":"t1","completedAt":"t2"}],"counts":{"connected":1}}`)
 		case "/cloudflare/get/example.com":
-			assertCloudflarePost(t, r, "/cloudflare/get/example.com")
+			assertCloudflareGet(t, r, "/cloudflare/get/example.com")
 			io.WriteString(w, `{"status":"SUCCESS","queue":{"domain":"example.com","status":"activating","message":"waiting","zoneId":"z1"}}`)
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
@@ -103,10 +113,10 @@ func TestCloudflareZoneAndSettings(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/cloudflare/getZone/example.com":
-			assertCloudflarePost(t, r, "/cloudflare/getZone/example.com")
+			assertCloudflareGet(t, r, "/cloudflare/getZone/example.com")
 			io.WriteString(w, `{"status":"SUCCESS","zone":{"id":"z1","name":"example.com","status":"active","paused":false,"nameservers":["ns1.example.com","ns2.example.com"],"activatedOn":"today"},"publicNameservers":["pub1.example.com"],"nameserversDrifted":true}`)
 		case "/cloudflare/getZoneSettings/example.com":
-			assertCloudflarePost(t, r, "/cloudflare/getZoneSettings/example.com")
+			assertCloudflareGet(t, r, "/cloudflare/getZoneSettings/example.com")
 			io.WriteString(w, `{"status":"SUCCESS","ssl":"flexible","always_use_https":"on","automatic_https_rewrites":"on","min_tls_version":"1.2","development_mode":"off","cache_level":"aggressive","warnings":["ssl is flexible"]}`)
 		case "/cloudflare/setZoneSettings/example.com":
 			assertCloudflarePost(t, r, "/cloudflare/setZoneSettings/example.com")
@@ -231,7 +241,7 @@ func TestCloudflareSetProxyAndRecords(t *testing.T) {
 			proxyBody = decodeCloudflareBody(t, r)
 			io.WriteString(w, `{"status":"SUCCESS","applied":[{"id":"r1","name":"example.com","type":"A"}],"skipped":[{"id":"r2","name":"www.example.com","type":"TXT","reason":"not proxiable"}],"warnings":["mx risk"]}`)
 		case "/cloudflare/getRecords/example.com":
-			assertCloudflarePost(t, r, "/cloudflare/getRecords/example.com")
+			assertCloudflareGet(t, r, "/cloudflare/getRecords/example.com")
 			io.WriteString(w, `{"status":"SUCCESS","records":[{"id":"r1","name":"example.com","type":"A","content":"192.0.2.1","ttl":"600","priority":0,"proxied":true,"proxiable":true,"comment":"note"},{"id":"r2","name":"www.example.com","type":"TXT","content":"v=spf1","ttl":300,"priority":0,"proxied":false,"proxiable":false}]}`)
 		case "/cloudflare/createRecord/example.com":
 			assertCloudflarePost(t, r, "/cloudflare/createRecord/example.com")

@@ -20,6 +20,16 @@ func domainTestBody(t *testing.T, r *http.Request) map[string]any {
 	return m
 }
 
+func domainTestGet(t *testing.T, r *http.Request, wantPath string) {
+	t.Helper()
+	if r.Method != http.MethodGet {
+		t.Errorf("method = %s, want GET", r.Method)
+	}
+	if r.URL.Path != wantPath {
+		t.Errorf("path = %s, want %s", r.URL.Path, wantPath)
+	}
+}
+
 func TestDomainCheckBulk(t *testing.T) {
 	var got map[string]any
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -68,10 +78,7 @@ func TestDomainCheckBulk(t *testing.T) {
 
 func TestDomainGetContacts(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/domain/getContacts/example.com" {
-			t.Errorf("path = %s", r.URL.Path)
-		}
-		domainTestBody(t, r)
+		domainTestGet(t, r, "/domain/getContacts/example.com")
 		io.WriteString(w, `{"status":"SUCCESS","contacts":{
 			"registrant":{"firstName":"Ada","lastName":"Lovelace","organization":"Analytical Engines","address1":"1 Countess Rd","city":"London","state":"","postalCode":"NW5 1AA","country":"GB","phone":"2071234567","phoneCountryCode":"44","email":"ada@example.com"},
 			"admin":{"firstName":"Grace","lastName":"Hopper","address1":"1 Navy Way","city":"Arlington","postalCode":"22201","country":"US","phone":"5551234567","phoneCountryCode":"1","email":"grace@example.com"},
@@ -176,10 +183,7 @@ func TestDomainUpdateContacts(t *testing.T) {
 
 func TestDomainGetRegistrationRequirements(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/domain/getRegistrationRequirements/us" {
-			t.Errorf("path = %s", r.URL.Path)
-		}
-		domainTestBody(t, r)
+		domainTestGet(t, r, "/domain/getRegistrationRequirements/us")
 		io.WriteString(w, `{"status":"SUCCESS","tld":"us","apiRegisterable":false,"registrationDurationYears":1,"maxRegistrationYears":10,"whoisPrivacySupported":true,"requiresValidatedAddress":true,"registrantOnly":false,"requestSchema":{"type":"object","required":["cost"]},"registryRequirements":{"x-policyNote":"nexus required"},"notApiRegisterableReason":"registry eligibility data required"}`)
 	})
 
@@ -203,7 +207,7 @@ func TestDomainGetRegistrationRequirements(t *testing.T) {
 
 func TestDomainGetRegistrationRequirementsNullableFields(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		domainTestBody(t, r)
+		domainTestGet(t, r, "/domain/getRegistrationRequirements/com")
 		io.WriteString(w, `{"status":"SUCCESS","tld":"com","apiRegisterable":true,"registrationDurationYears":1,"maxRegistrationYears":null,"whoisPrivacySupported":true,"requiresValidatedAddress":false,"registrantOnly":false,"requestSchema":{},"registryRequirements":null}`)
 	})
 	req, err := c.Domains.GetRegistrationRequirements(context.Background(), "com")
@@ -217,10 +221,7 @@ func TestDomainGetRegistrationRequirementsNullableFields(t *testing.T) {
 
 func TestDomainGetTransferSetup(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/domain/getTransferSetup/example.com" {
-			t.Errorf("path = %s", r.URL.Path)
-		}
-		domainTestBody(t, r)
+		domainTestGet(t, r, "/domain/getTransferSetup/example.com")
 		io.WriteString(w, `{"status":"SUCCESS","domain":"example.com","transfer":{"id":7,"status":"PENDINGDNS"},"held":1,"zoneReady":1,"recordCount":3,"delegation":{"nameservers":["ns1.old.example"]},"dnssec":0,"nextStep":{"action":"startTransfer"},"porkbunNameservers":["curitiba.ns.porkbun.com","fortaleza.ns.porkbun.com"]}`)
 	})
 

@@ -10,8 +10,8 @@ import (
 
 func TestDNSHistory(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/dns/history/example.com" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -19,11 +19,8 @@ func TestDNSHistory(t *testing.T) {
 		if r.URL.RawQuery != "" {
 			t.Errorf("query = %s, want empty", r.URL.RawQuery)
 		}
-		body, _ := io.ReadAll(r.Body)
-		var m map[string]any
-		json.Unmarshal(body, &m)
-		if m["apikey"] != "pk1_test" || m["secretapikey"] != "sk1_secret" {
-			t.Errorf("credentials not injected: %v", m)
+		if r.Header.Get("X-API-Key") != "pk1_test" || r.Header.Get("X-Secret-API-Key") != "sk1_secret" {
+			t.Errorf("credentials not injected: %v", r.Header)
 		}
 		io.WriteString(w, `{"status":"SUCCESS","domain":"example.com","restorePoints":[
 			{"id":1240,"takenAt":"2026-09-16 22:14:19","reason":"before-restore-1234","source":"auto","recordCount":9,"matchesLive":true},
@@ -48,8 +45,8 @@ func TestDNSHistory(t *testing.T) {
 
 func TestDNSDiff(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/dns/diff/example.com/1234" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -84,8 +81,8 @@ func TestDNSDiff(t *testing.T) {
 func TestDNSPreflight(t *testing.T) {
 	t.Run("with intent", func(t *testing.T) {
 		c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodPost {
-				t.Errorf("method = %s, want POST", r.Method)
+			if r.Method != http.MethodGet {
+				t.Errorf("method = %s, want GET", r.Method)
 			}
 			if r.URL.Path != "/dns/preflight/example.com" {
 				t.Errorf("path = %s", r.URL.Path)
@@ -119,6 +116,9 @@ func TestDNSPreflight(t *testing.T) {
 
 	t.Run("default intent", func(t *testing.T) {
 		c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet {
+				t.Errorf("method = %s, want GET", r.Method)
+			}
 			if r.URL.Path != "/dns/preflight/example.com" {
 				t.Errorf("path = %s", r.URL.Path)
 			}
@@ -140,8 +140,8 @@ func TestDNSPreflight(t *testing.T) {
 
 func TestDNSScan(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/dns/scan/example.com" {
 			t.Errorf("path = %s", r.URL.Path)
