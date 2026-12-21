@@ -22,6 +22,12 @@ func (a *App) newDNSCmd() *cobra.Command {
 		a.newDNSUpdateCmd(),
 		a.newDNSEditCmd(),
 		a.newDNSDeleteCmd(),
+		a.newDNSHistoryCmd(),
+		a.newDNSDiffCmd(),
+		a.newDNSPreflightCmd(),
+		a.newDNSScanCmd(),
+		a.newDNSImportCmd(),
+		a.newDNSRestoreCmd(),
 	)
 	return cmd
 }
