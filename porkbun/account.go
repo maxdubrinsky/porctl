@@ -144,7 +144,7 @@ type AutoTopupRequest struct {
 
 func (c *Client) AutoTopup(ctx context.Context) (*AutoTopupConfig, error) {
 	var r AutoTopupConfig
-	if err := c.do(ctx, "/account/autoTopup", nil, &r); err != nil {
+	if err := c.doGet(ctx, "/account/autoTopup", nil, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil
@@ -154,6 +154,12 @@ func (c *Client) SetAutoTopup(ctx context.Context, req AutoTopupRequest) (*AutoT
 	body := map[string]any{}
 	if req.Enabled != nil {
 		body["enabled"] = *req.Enabled
+	} else {
+		cur, err := c.AutoTopup(ctx)
+		if err != nil {
+			return nil, err
+		}
+		body["enabled"] = cur.Enabled
 	}
 	if req.Threshold != nil {
 		body["threshold"] = *req.Threshold

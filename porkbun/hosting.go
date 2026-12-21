@@ -711,12 +711,14 @@ func (s *HostingService) ReissueSSL(ctx context.Context, domain string, dryRun b
 }
 
 func (s *HostingService) ListFiles(ctx context.Context, domain, path string) (*HostingFilesResult, error) {
-	q := url.Values{}
-	if path != "" {
-		q.Set("path", path)
-	}
 	var r HostingFilesResult
-	if err := s.client.doGet(ctx, "/hosting/files/"+seg(domain), q, &r); err != nil {
+	if path == "" {
+		if err := s.client.doGet(ctx, "/hosting/files/"+seg(domain), nil, &r); err != nil {
+			return nil, err
+		}
+		return &r, nil
+	}
+	if err := s.client.do(ctx, "/hosting/files/"+seg(domain), map[string]any{"path": path}, &r); err != nil {
 		return nil, err
 	}
 	return &r, nil

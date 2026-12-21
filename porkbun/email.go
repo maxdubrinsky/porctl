@@ -1,6 +1,9 @@
 package porkbun
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 type EmailService struct {
 	client *Client
@@ -210,12 +213,13 @@ func (s *EmailService) SetupMailbox(ctx context.Context, domain string, in Email
 }
 
 func (s *EmailService) CreateMailbox(ctx context.Context, domain string, in EmailCreateMailboxInput) (*EmailMailboxResult, error) {
-	body := map[string]any{
-		"address": in.Address,
-		"cost":    in.Cost,
+	if !in.AgreeToTerms {
+		return nil, fmt.Errorf("porkbun: agreeToTerms must be accepted to create a mailbox")
 	}
-	if in.AgreeToTerms {
-		body["agreeToTerms"] = "yes"
+	body := map[string]any{
+		"address":      in.Address,
+		"cost":         in.Cost,
+		"agreeToTerms": "yes",
 	}
 	if in.Password != "" {
 		body["password"] = in.Password
@@ -243,15 +247,15 @@ func (s *EmailService) CreateMailbox(ctx context.Context, domain string, in Emai
 }
 
 func (s *EmailService) RenewMailbox(ctx context.Context, domain string, in EmailRenewMailboxInput) (*EmailRenewMailboxResult, error) {
-	body := map[string]any{"cost": in.Cost}
+	if !in.AgreeToTerms {
+		return nil, fmt.Errorf("porkbun: agreeToTerms must be accepted to renew a mailbox")
+	}
+	body := map[string]any{"cost": in.Cost, "agreeToTerms": "yes"}
 	if in.MailboxID > 0 {
 		body["mailboxId"] = in.MailboxID
 	}
 	if in.Address != "" {
 		body["address"] = in.Address
-	}
-	if in.AgreeToTerms {
-		body["agreeToTerms"] = "yes"
 	}
 	if in.PayWith != "" {
 		body["payWith"] = in.PayWith

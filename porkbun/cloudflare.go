@@ -1,6 +1,9 @@
 package porkbun
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 type CloudflareService struct {
 	client *Client
@@ -402,6 +405,9 @@ type cloudflareRecordEnvelope struct {
 }
 
 func (s *CloudflareService) CreateRecord(ctx context.Context, domain string, in CloudflareRecordInput) (*CloudflareRecordResult, error) {
+	if in.Type == "" {
+		return nil, fmt.Errorf("porkbun: record type is required")
+	}
 	var r cloudflareRecordEnvelope
 	if err := s.client.do(ctx, "/cloudflare/createRecord/"+seg(domain), in, &r); err != nil {
 		return nil, err

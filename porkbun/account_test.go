@@ -10,22 +10,14 @@ import (
 
 func TestAutoTopupRead(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			t.Errorf("method = %s, want POST", r.Method)
+		if r.Method != http.MethodGet {
+			t.Errorf("method = %s, want GET", r.Method)
 		}
 		if r.URL.Path != "/account/autoTopup" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		body, _ := io.ReadAll(r.Body)
-		var m map[string]any
-		json.Unmarshal(body, &m)
-		if m["apikey"] != "pk1_test" || m["secretapikey"] != "sk1_secret" {
-			t.Errorf("credentials = %v", m)
-		}
-		for _, k := range []string{"enabled", "threshold", "amount", "dryRun"} {
-			if _, ok := m[k]; ok {
-				t.Errorf("read request should not include %q: %v", k, m)
-			}
+		if r.Header.Get("X-API-Key") != "pk1_test" || r.Header.Get("X-Secret-API-Key") != "sk1_secret" {
+			t.Errorf("auth headers = %v", r.Header)
 		}
 		io.WriteString(w, `{"status":"SUCCESS","enabled":true,"threshold":2000,"amount":null,
 			"effectiveAmount":5000,"defaultAmount":5000,"paymentMethodOnFile":true,
@@ -93,13 +85,20 @@ func TestSetAutoTopup(t *testing.T) {
 
 func TestSetAutoTopupAmountOnly(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			io.WriteString(w, `{"status":"SUCCESS","enabled":false,"threshold":null,"amount":null,"effectiveAmount":0,"defaultAmount":5000,"paymentMethodOnFile":true,"balance":1000}`)
+			return
+		}
 		body, _ := io.ReadAll(r.Body)
 		var m map[string]any
 		json.Unmarshal(body, &m)
 		if m["amount"] != float64(10000) {
 			t.Errorf("amount = %v", m["amount"])
 		}
-		for _, k := range []string{"enabled", "threshold", "dryRun"} {
+		if m["enabled"] != false {
+			t.Errorf("enabled should carry current value: %v", m)
+		}
+		for _, k := range []string{"threshold", "dryRun"} {
 			if _, ok := m[k]; ok {
 				t.Errorf("body should omit %q: %v", k, m)
 			}

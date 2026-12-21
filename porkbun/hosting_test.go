@@ -472,7 +472,7 @@ func TestHostingReissueSSL(t *testing.T) {
 
 func TestHostingListFiles(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
-		hostingGetReq(t, r, "/hosting/files/example.com", map[string]string{"path": "assets"})
+		hostingReq(t, r, "/hosting/files/example.com", `{"path":"assets"}`)
 		io.WriteString(w, `{"status":"SUCCESS","path":"assets","files":["logo.png","css/"]}`)
 	})
 	res, err := c.Hosting.ListFiles(context.Background(), "example.com", "assets")
