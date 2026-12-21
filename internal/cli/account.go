@@ -47,6 +47,9 @@ func (a *App) newAccountCmd() *cobra.Command {
 			tbl.AddRow("balance", balance.Dollars())
 			tbl.AddRow("monthly spend", porkbunDollars(settings.MonthlySpend))
 			tbl.AddRow("monthly spend limit", dollarsOrText(s.MonthlySpendLimit, "no limit"))
+			if l := settings.SpendLimit; l != nil {
+				tbl.AddRow("enforced spend limit", dollarsOrText(l.Limit, "no cap"))
+			}
 			tbl.AddRow("auto-topup", boolStr(s.AutoTopup))
 			tbl.AddRow("low-balance alert", dollarsOrText(s.LowBalanceAlert, "off"))
 			renderTable(cmd.OutOrStdout(), tbl, "")

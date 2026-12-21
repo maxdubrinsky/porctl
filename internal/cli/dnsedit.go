@@ -252,10 +252,11 @@ func (a *App) applyDNSPlan(cmd *cobra.Command, client *porkbun.Client, domain st
 		if c.action != actionCreate {
 			continue
 		}
-		id, err := client.DNS.Create(ctx, domain, c.desired.toInput(nil))
+		id, warnings, err := client.DNS.Create(ctx, domain, c.desired.toInput(nil))
 		if err != nil {
 			return fmt.Errorf("creating %s %s: %w", c.desired.Type, displayName(c.desired.Name), err)
 		}
+		warnWarnings(cmd, warnings)
 		name, typ, content, _ := changeView(c, domain)
 		io.WriteString(out, colorizeActionLine(fmt.Sprintf("+ created %s %s %s (#%s)\n", name, typ, content, id)))
 	}
@@ -263,9 +264,11 @@ func (a *App) applyDNSPlan(cmd *cobra.Command, client *porkbun.Client, domain st
 		if c.action != actionUpdate {
 			continue
 		}
-		if err := client.DNS.Edit(ctx, domain, c.current.ID, c.desired.toInput(c.current)); err != nil {
+		warnings, err := client.DNS.Edit(ctx, domain, c.current.ID, c.desired.toInput(c.current))
+		if err != nil {
 			return fmt.Errorf("updating #%s: %w", c.current.ID, err)
 		}
+		warnWarnings(cmd, warnings)
 		name, typ, content, _ := changeView(c, domain)
 		io.WriteString(out, colorizeActionLine(fmt.Sprintf("~ updated %s %s %s (#%s)\n", name, typ, content, c.current.ID)))
 	}
@@ -273,9 +276,11 @@ func (a *App) applyDNSPlan(cmd *cobra.Command, client *porkbun.Client, domain st
 		if c.action != actionDelete {
 			continue
 		}
-		if err := client.DNS.Delete(ctx, domain, c.current.ID); err != nil {
+		warnings, err := client.DNS.Delete(ctx, domain, c.current.ID)
+		if err != nil {
 			return fmt.Errorf("deleting #%s: %w", c.current.ID, err)
 		}
+		warnWarnings(cmd, warnings)
 		name, typ, content, _ := changeView(c, domain)
 		io.WriteString(out, colorizeActionLine(fmt.Sprintf("- deleted %s %s %s (#%s)\n", name, typ, content, c.current.ID)))
 	}

@@ -99,51 +99,59 @@ type writeResponse struct {
 // Create adds a DNS record and returns its new numeric ID. If the record
 // cannot coexist with records already present at that name, the error is a
 // *[ConflictError] listing them.
-func (s *DNSService) Create(ctx context.Context, domain string, in RecordInput) (string, error) {
+func (s *DNSService) Create(ctx context.Context, domain string, in RecordInput) (string, []string, error) {
 	var r writeResponse
 	if err := s.client.do(ctx, "/dns/create/"+seg(domain), in, &r); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if err := conflictFromID(r.ID); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	var id json.Number
 	if err := json.Unmarshal(r.ID, &id); err != nil {
-		return "", fmt.Errorf("porkbun: decode record id from /dns/create response: %w", err)
+		return "", nil, fmt.Errorf("porkbun: decode record id from /dns/create response: %w", err)
 	}
-	return id.String(), nil
+	return id.String(), r.Warnings, nil
 }
 
 // Edit replaces a DNS record identified by its numeric ID. If the edited
 // record cannot coexist with records already present at that name, the error
 // is a *[ConflictError] listing them.
-func (s *DNSService) Edit(ctx context.Context, domain, id string, in RecordInput) error {
+func (s *DNSService) Edit(ctx context.Context, domain, id string, in RecordInput) ([]string, error) {
 	var r writeResponse
 	if err := s.client.do(ctx, "/dns/edit/"+seg(domain)+"/"+seg(id), in, &r); err != nil {
-		return err
+		return nil, err
 	}
-	return conflictFromID(r.ID)
+	return r.Warnings, conflictFromID(r.ID)
 }
 
 // EditByNameType replaces the content of every record matching a subdomain and
 // record type. Pass an empty subdomain to match the apex domain.
-func (s *DNSService) EditByNameType(ctx context.Context, domain, recordType, subdomain string, in RecordContent) error {
+func (s *DNSService) EditByNameType(ctx context.Context, domain, recordType, subdomain string, in RecordContent) ([]string, error) {
 	var r writeResponse
 	if err := s.client.do(ctx, dnsByNameTypePath("editByNameType", domain, recordType, subdomain), in, &r); err != nil {
-		return err
+		return nil, err
 	}
-	return conflictFromID(r.ID)
+	return r.Warnings, conflictFromID(r.ID)
 }
 
 // Delete removes a DNS record by its numeric ID.
-func (s *DNSService) Delete(ctx context.Context, domain, id string) error {
-	return s.client.do(ctx, "/dns/delete/"+seg(domain)+"/"+seg(id), nil, nil)
+func (s *DNSService) Delete(ctx context.Context, domain, id string) ([]string, error) {
+	var r apiStatus
+	if err := s.client.do(ctx, "/dns/delete/"+seg(domain)+"/"+seg(id), nil, &r); err != nil {
+		return nil, err
+	}
+	return r.Warnings, nil
 }
 
 // DeleteByNameType removes every record matching a subdomain and record type.
 // Pass an empty subdomain to match the apex domain.
-func (s *DNSService) DeleteByNameType(ctx context.Context, domain, recordType, subdomain string) error {
-	return s.client.do(ctx, dnsByNameTypePath("deleteByNameType", domain, recordType, subdomain), nil, nil)
+func (s *DNSService) DeleteByNameType(ctx context.Context, domain, recordType, subdomain string) ([]string, error) {
+	var r apiStatus
+	if err := s.client.do(ctx, dnsByNameTypePath("deleteByNameType", domain, recordType, subdomain), nil, &r); err != nil {
+		return nil, err
+	}
+	return r.Warnings, nil
 }
 
 func dnsByNameTypePath(op, domain, recordType, subdomain string) string {

@@ -111,17 +111,18 @@ func (a *App) newDNSCreateCmd() *cobra.Command {
 			if cmd.Flags().Changed("prio") {
 				in.Prio = &prio
 			}
-			id, err := a.client().DNS.Create(cmd.Context(), args[0], in)
+			id, warnings, err := a.client().DNS.Create(cmd.Context(), args[0], in)
 			if err != nil {
 				return err
 			}
+			warnWarnings(cmd, warnings)
 			return a.success(cmd,
 				fmt.Sprintf("Created DNS record %s", id),
-				map[string]any{"status": "success", "id": id})
+				withWarnings(map[string]any{"status": "success", "id": id}, warnings))
 		},
 	}
 	f := c.Flags()
-	f.StringVarP(&in.Type, "type", "t", "", "record type (required): A, AAAA, CNAME, MX, TXT, NS, ALIAS, SRV, TLSA, CAA")
+	f.StringVarP(&in.Type, "type", "t", "", "record type (required): A, AAAA, CNAME, MX, TXT, NS, ALIAS, SRV, TLSA, CAA, SSHFP, HTTPS, SVCB, DS, SMIMEA, OPENPGPKEY")
 	f.StringVar(&in.Content, "content", "", "record content / value (required)")
 	f.StringVarP(&in.Name, "name", "n", "", `subdomain (default: apex); "www", "*", or "@" for apex`)
 	f.IntVar(&in.TTL, "ttl", 0, "TTL in seconds (default: account minimum, ~600)")
@@ -188,12 +189,14 @@ func (a *App) newDNSUpdateCmd() *cobra.Command {
 				in.Notes = notes
 			}
 
-			if err := client.DNS.Edit(cmd.Context(), domain, id, in); err != nil {
+			warnings, err := client.DNS.Edit(cmd.Context(), domain, id, in)
+			if err != nil {
 				return err
 			}
+			warnWarnings(cmd, warnings)
 			return a.success(cmd,
 				fmt.Sprintf("Updated DNS record %s", id),
-				map[string]any{"status": "success", "id": id})
+				withWarnings(map[string]any{"status": "success", "id": id}, warnings))
 		},
 	}
 	f := c.Flags()
@@ -231,12 +234,14 @@ func (a *App) newDNSDeleteCmd() *cobra.Command {
 					return nil
 				}
 			}
-			if err := a.client().DNS.Delete(cmd.Context(), domain, id); err != nil {
+			warnings, err := a.client().DNS.Delete(cmd.Context(), domain, id)
+			if err != nil {
 				return err
 			}
+			warnWarnings(cmd, warnings)
 			return a.success(cmd,
 				fmt.Sprintf("Deleted DNS record %s", id),
-				map[string]any{"status": "success", "id": id})
+				withWarnings(map[string]any{"status": "success", "id": id}, warnings))
 		},
 	}
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")

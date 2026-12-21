@@ -19,9 +19,12 @@ func (a *App) newPricingCmd() *cobra.Command {
 			for i, t := range args {
 				tlds[i] = strings.TrimPrefix(t, ".")
 			}
-			pricing, err := a.client().Pricing.Get(cmd.Context(), tlds...)
+			pricing, unsupported, err := a.client().Pricing.Get(cmd.Context(), tlds...)
 			if err != nil {
 				return err
+			}
+			if len(unsupported) > 0 {
+				warnWarnings(cmd, []string{"unsupported TLDs: " + strings.Join(unsupported, ", ")})
 			}
 
 			keys := make([]string, 0, len(pricing))

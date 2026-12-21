@@ -61,12 +61,14 @@ func (a *App) newDNSSECAddCmd() *cobra.Command {
 			if err := a.requireCreds(); err != nil {
 				return err
 			}
-			if err := a.client().DNS.CreateDNSSEC(cmd.Context(), args[0], in); err != nil {
+			warnings, err := a.client().DNS.CreateDNSSEC(cmd.Context(), args[0], in)
+			if err != nil {
 				return err
 			}
+			warnWarnings(cmd, warnings)
 			return a.success(cmd,
 				fmt.Sprintf("Added DNSSEC record (key tag %s)", in.KeyTag),
-				map[string]any{"status": "success", "keyTag": in.KeyTag})
+				withWarnings(map[string]any{"status": "success", "keyTag": in.KeyTag}, warnings))
 		},
 	}
 	f := c.Flags()

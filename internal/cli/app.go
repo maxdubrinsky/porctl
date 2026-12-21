@@ -187,3 +187,16 @@ func (a *App) success(cmd *cobra.Command, human string, payload any) error {
 	fmt.Fprintln(cmd.OutOrStdout(), human)
 	return nil
 }
+
+func warnWarnings(cmd *cobra.Command, warnings []string) {
+	for _, w := range warnings {
+		fmt.Fprintln(cmd.ErrOrStderr(), paint(styleWarn, "warning:")+" "+w)
+	}
+}
+
+func withWarnings(payload map[string]any, warnings []string) map[string]any {
+	if len(warnings) > 0 {
+		payload["warnings"] = warnings
+	}
+	return payload
+}

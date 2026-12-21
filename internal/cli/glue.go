@@ -66,12 +66,14 @@ func (a *App) newGlueSetCmd() *cobra.Command {
 				return err
 			}
 			domain, host, ips := args[0], args[1], args[2:]
-			if err := a.client().Domains.CreateGlue(cmd.Context(), domain, host, ips); err != nil {
+			warnings, err := a.client().Domains.CreateGlue(cmd.Context(), domain, host, ips)
+			if err != nil {
 				return err
 			}
+			warnWarnings(cmd, warnings)
 			return a.success(cmd,
 				fmt.Sprintf("Created glue record %s.%s (%d)", host, domain, len(ips)),
-				map[string]any{"status": "success", "domain": domain, "host": host, "ips": ips})
+				withWarnings(map[string]any{"status": "success", "domain": domain, "host": host, "ips": ips}, warnings))
 		},
 	}
 }
@@ -88,12 +90,14 @@ func (a *App) newGlueUpdateCmd() *cobra.Command {
 				return err
 			}
 			domain, host, ips := args[0], args[1], args[2:]
-			if err := a.client().Domains.UpdateGlue(cmd.Context(), domain, host, ips); err != nil {
+			warnings, err := a.client().Domains.UpdateGlue(cmd.Context(), domain, host, ips)
+			if err != nil {
 				return err
 			}
+			warnWarnings(cmd, warnings)
 			return a.success(cmd,
 				fmt.Sprintf("Updated glue record %s.%s (%d)", host, domain, len(ips)),
-				map[string]any{"status": "success", "domain": domain, "host": host, "ips": ips})
+				withWarnings(map[string]any{"status": "success", "domain": domain, "host": host, "ips": ips}, warnings))
 		},
 	}
 }
@@ -123,12 +127,14 @@ func (a *App) newGlueDeleteCmd() *cobra.Command {
 					return nil
 				}
 			}
-			if err := a.client().Domains.DeleteGlue(cmd.Context(), domain, host); err != nil {
+			warnings, err := a.client().Domains.DeleteGlue(cmd.Context(), domain, host)
+			if err != nil {
 				return err
 			}
+			warnWarnings(cmd, warnings)
 			return a.success(cmd,
 				fmt.Sprintf("Deleted glue record %s.%s", host, domain),
-				map[string]any{"status": "success", "domain": domain, "host": host})
+				withWarnings(map[string]any{"status": "success", "domain": domain, "host": host}, warnings))
 		},
 	}
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")

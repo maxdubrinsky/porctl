@@ -7,7 +7,10 @@ type PingResult struct {
 	// YourIP is the public IP address the request originated from.
 	YourIP string `json:"yourIp"`
 	// CredentialsValid is true when valid credentials were supplied.
-	CredentialsValid bool `json:"credentialsValid"`
+	CredentialsValid bool     `json:"credentialsValid"`
+	Account          string   `json:"account,omitempty"`
+	Scopes           []string `json:"scopes,omitempty"`
+	Domains          []string `json:"domains,omitempty"`
 }
 
 // Ping validates the configured credentials and returns the caller's public IP

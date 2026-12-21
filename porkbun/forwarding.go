@@ -9,12 +9,13 @@ import "context"
 // "permanent" (HTTP 301) or "temporary". IncludePath and Wildcard come back as
 // "yes"/"no" strings and are decoded into bools.
 type URLForward struct {
-	ID          string   `json:"id"`
-	Subdomain   string   `json:"subdomain"`
-	Location    string   `json:"location"`
-	Type        string   `json:"type"`
-	IncludePath FlexBool `json:"includePath"`
-	Wildcard    FlexBool `json:"wildcard"`
+	ID           string   `json:"id"`
+	Subdomain    string   `json:"subdomain"`
+	Location     string   `json:"location"`
+	Type         string   `json:"type"`
+	RedirectType string   `json:"redirectType,omitempty"`
+	IncludePath  FlexBool `json:"includePath"`
+	Wildcard     FlexBool `json:"wildcard"`
 }
 
 // URLForwardInput is the payload for [DomainsService.AddURLForward].
@@ -24,11 +25,12 @@ type URLForward struct {
 // request URI path to the destination; Wildcard also forwards subdomains of the
 // forwarded subdomain.
 type URLForwardInput struct {
-	Subdomain   string
-	Location    string
-	Type        string
-	IncludePath bool
-	Wildcard    bool
+	Subdomain    string
+	Location     string
+	Type         string
+	RedirectType string
+	IncludePath  bool
+	Wildcard     bool
 }
 
 // GetURLForwarding returns all active URL forwards for the domain.
@@ -44,7 +46,7 @@ func (s *DomainsService) GetURLForwarding(ctx context.Context, domain string) ([
 }
 
 // AddURLForward creates a URL forward for the domain (or a subdomain of it).
-func (s *DomainsService) AddURLForward(ctx context.Context, domain string, in URLForwardInput) error {
+func (s *DomainsService) AddURLForward(ctx context.Context, domain string, in URLForwardInput) ([]string, error) {
 	body := map[string]any{
 		"subdomain":   in.Subdomain,
 		"location":    in.Location,
@@ -52,12 +54,23 @@ func (s *DomainsService) AddURLForward(ctx context.Context, domain string, in UR
 		"includePath": yesNo(in.IncludePath),
 		"wildcard":    yesNo(in.Wildcard),
 	}
-	return s.client.do(ctx, "/domain/addUrlForward/"+seg(domain), body, nil)
+	if in.RedirectType != "" {
+		body["redirectType"] = in.RedirectType
+	}
+	var r apiStatus
+	if err := s.client.do(ctx, "/domain/addUrlForward/"+seg(domain), body, &r); err != nil {
+		return nil, err
+	}
+	return r.Warnings, nil
 }
 
 // DeleteURLForward removes a URL forward by its numeric ID.
-func (s *DomainsService) DeleteURLForward(ctx context.Context, domain, id string) error {
-	return s.client.do(ctx, "/domain/deleteUrlForward/"+seg(domain)+"/"+seg(id), nil, nil)
+func (s *DomainsService) DeleteURLForward(ctx context.Context, domain, id string) ([]string, error) {
+	var r apiStatus
+	if err := s.client.do(ctx, "/domain/deleteUrlForward/"+seg(domain)+"/"+seg(id), nil, &r); err != nil {
+		return nil, err
+	}
+	return r.Warnings, nil
 }
 
 // yesNo renders a bool as the API's "yes"/"no" string.

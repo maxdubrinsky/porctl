@@ -89,7 +89,7 @@ Run `porctl <command> --help` for full flag listings. Every command accepts the 
 | `dnssec add <domain>` | Add a DS record | `porctl dnssec add example.com --key-tag 12345 --algorithm 13 --digest-type 2 --digest ABCD…` |
 | `dnssec delete <domain> <keytag>` | Delete a DS record by key tag | `porctl dnssec delete example.com 12345` |
 | `forward list <domain>` | List URL forwards | `porctl forward list example.com` |
-| `forward add <domain>` | Add a URL forward | `porctl forward add example.com --subdomain www --to https://example.org --type permanent` |
+| `forward add <domain>` | Add a URL forward (`--type temporary\|permanent\|masked`, `--redirect-type 301\|302\|307\|masked`) | `porctl forward add example.com --subdomain www --to https://example.org --type permanent` |
 | `forward delete <domain> <id>` | Delete a URL forward by ID | `porctl forward delete example.com 98765` |
 | `glue list <domain>` | List glue records (host objects) | `porctl glue list example.com` |
 | `glue set <domain> <host> <ip>...` | Create a glue record | `porctl glue set example.com ns1 1.2.3.4 2001:db8::1` |
@@ -108,7 +108,7 @@ porctl dns create example.com --type MX   --content mail.example.com --prio 10
 porctl dns create example.com --type TXT  --content "v=spf1 -all"
 ```
 
-Supported types: `A, AAAA, CNAME, MX, TXT, NS, ALIAS, SRV, TLSA, CAA`. Use `@` (or omit `--name`) for the apex, `*` for a wildcard. TTL defaults to the account minimum (~600s).
+Supported types: `A, AAAA, CNAME, MX, TXT, NS, ALIAS, SRV, TLSA, CAA, SSHFP, HTTPS, SVCB, DS, SMIMEA, OPENPGPKEY`. Use `@` (or omit `--name`) for the apex, `*` for a wildcard. TTL defaults to the account minimum (~600s).
 
 ### SSL bundles
 
@@ -251,7 +251,7 @@ With $0 credit and no top-up, there is simply nothing for an API caller to spend
 
 On top of that, `porctl` itself **exposes no money operations** — there are no buy/renew/transfer commands in the CLI, and the MCP server is read-only. The worst a `porctl`-driven agent can do is misconfigure DNS, which is recoverable. Still, scope keys to only the domains you intend to manage (API access is per-domain), and prefer the read-only MCP server when an agent only needs to look.
 
-> Forthcoming: a `--read-only` mode to disable all mutations on the CLI, and a `porctl account` command to inspect your balance and top-up settings at a glance.
+> `porctl` also has a `--read-only` mode (flag, `PORCTL_READONLY`, or `read_only` in the config file) to disable all mutations on the CLI, and `porctl account` to inspect your balance, enforced spend limit, and auto-topup settings.
 
 ## License
 

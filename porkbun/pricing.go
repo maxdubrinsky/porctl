@@ -51,17 +51,18 @@ func (c *Coupons) UnmarshalJSON(b []byte) error {
 // Get returns default pricing keyed by TLD. Pass one or more TLDs (without a
 // leading dot) to filter; pass none for every supported TLD. No credentials
 // are required.
-func (s *PricingService) Get(ctx context.Context, tlds ...string) (map[string]TLDPricing, error) {
+func (s *PricingService) Get(ctx context.Context, tlds ...string) (map[string]TLDPricing, []string, error) {
 	var body any
 	if len(tlds) > 0 {
 		body = map[string]any{"tlds": tlds}
 	}
 	var r struct {
 		apiStatus
-		Pricing map[string]TLDPricing `json:"pricing"`
+		Pricing     map[string]TLDPricing `json:"pricing"`
+		Unsupported []string              `json:"unsupported"`
 	}
 	if err := s.client.do(ctx, "/pricing/get", body, &r); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return r.Pricing, nil
+	return r.Pricing, r.Unsupported, nil
 }

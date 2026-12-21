@@ -98,7 +98,7 @@ func TestCreateReturnsID(t *testing.T) {
 		io.WriteString(w, `{"status":"SUCCESS","id":123456789}`)
 	})
 
-	id, err := c.DNS.Create(context.Background(), "example.com", RecordInput{
+	id, warnings, err := c.DNS.Create(context.Background(), "example.com", RecordInput{
 		Name: "www", Type: "A", Content: "1.2.3.4",
 	})
 	if err != nil {
@@ -106,6 +106,9 @@ func TestCreateReturnsID(t *testing.T) {
 	}
 	if id != "123456789" {
 		t.Errorf("id = %q, want 123456789", id)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %v, want none", warnings)
 	}
 }
 
@@ -119,7 +122,7 @@ func TestCreateConflictError(t *testing.T) {
 		]},"requestId":"req-1"}`)
 	})
 
-	_, err := c.DNS.Create(context.Background(), "rpc.cafe", RecordInput{Type: "CNAME", Content: "pages.sr.ht"})
+	_, _, err := c.DNS.Create(context.Background(), "rpc.cafe", RecordInput{Type: "CNAME", Content: "pages.sr.ht"})
 	e, ok := AsConflictError(err)
 	if !ok {
 		t.Fatalf("err = %v, want *ConflictError", err)
@@ -147,7 +150,7 @@ func TestEditConflictError(t *testing.T) {
 		]}}`)
 	})
 
-	err := c.DNS.Edit(context.Background(), "example.com", "42", RecordInput{Type: "CNAME", Content: "elsewhere.example.net"})
+	_, err := c.DNS.Edit(context.Background(), "example.com", "42", RecordInput{Type: "CNAME", Content: "elsewhere.example.net"})
 	if _, ok := AsConflictError(err); !ok {
 		t.Fatalf("err = %v, want *ConflictError", err)
 	}
@@ -198,7 +201,7 @@ func TestPricingCouponsArrayOrObject(t *testing.T) {
 		}}`)
 	})
 
-	pricing, err := c.Pricing.Get(context.Background())
+	pricing, _, err := c.Pricing.Get(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

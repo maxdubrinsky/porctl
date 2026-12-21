@@ -41,7 +41,15 @@ type APISettings struct {
 	Settings APISpendSettings `json:"settings"`
 	// MonthlySpend is the total API spend in the current calendar month, in
 	// cents.
-	MonthlySpend int `json:"monthlySpend"`
+	MonthlySpend int            `json:"monthlySpend"`
+	SpendLimit   *APISpendLimit `json:"spendLimit,omitempty"`
+}
+
+type APISpendLimit struct {
+	Limit     *int   `json:"limit"`
+	Source    string `json:"source"`
+	Spent     int    `json:"spent"`
+	Remaining *int   `json:"remaining"`
 }
 
 // APISpendSettings holds the account's API spend-control guards. All amounts

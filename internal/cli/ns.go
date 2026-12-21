@@ -48,12 +48,14 @@ func (a *App) newNSSetCmd() *cobra.Command {
 				return err
 			}
 			domain, ns := args[0], args[1:]
-			if err := a.client().Domains.UpdateNameservers(cmd.Context(), domain, ns); err != nil {
+			warnings, err := a.client().Domains.UpdateNameservers(cmd.Context(), domain, ns)
+			if err != nil {
 				return err
 			}
+			warnWarnings(cmd, warnings)
 			return a.success(cmd,
 				fmt.Sprintf("Updated nameservers for %s (%d)", domain, len(ns)),
-				map[string]any{"status": "success", "domain": domain, "ns": ns})
+				withWarnings(map[string]any{"status": "success", "domain": domain, "ns": ns}, warnings))
 		},
 	}
 }

@@ -1,6 +1,10 @@
 package cli
 
-import "github.com/spf13/cobra"
+import (
+	"strings"
+
+	"github.com/spf13/cobra"
+)
 
 func (a *App) newPingCmd() *cobra.Command {
 	return &cobra.Command{
@@ -15,6 +19,15 @@ func (a *App) newPingCmd() *cobra.Command {
 			tbl := &Table{Columns: []string{"FIELD", "VALUE"}}
 			tbl.AddRow("public ip", res.YourIP)
 			tbl.AddRow("credentials valid", boolStr(res.CredentialsValid))
+			if res.Account != "" {
+				tbl.AddRow("account", res.Account)
+			}
+			if len(res.Scopes) > 0 {
+				tbl.AddRow("scopes", strings.Join(res.Scopes, ", "))
+			}
+			if len(res.Domains) > 0 {
+				tbl.AddRow("domains", strings.Join(res.Domains, ", "))
+			}
 			return a.emit(cmd, res, tbl, "")
 		},
 	}

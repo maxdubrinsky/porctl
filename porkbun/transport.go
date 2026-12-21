@@ -18,9 +18,10 @@ const maxResponseBytes = 32 << 20 // 32 MiB
 
 // apiStatus is the envelope every Porkbun response shares.
 type apiStatus struct {
-	Status  string `json:"status"`
-	Message string `json:"message,omitempty"`
-	Code    string `json:"code,omitempty"`
+	Status   string   `json:"status"`
+	Message  string   `json:"message,omitempty"`
+	Code     string   `json:"code,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // do performs an authenticated POST to path (relative to the base URL), sending

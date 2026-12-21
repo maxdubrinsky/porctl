@@ -1,6 +1,7 @@
 package porkbun
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -27,11 +28,25 @@ func (g GlueRecord) IPs() []string {
 	return ips
 }
 
-// UnmarshalJSON decodes the API's positional ["host", {"v4":[...],"v6":[...]}]
-// tuple into the struct's named fields.
+// UnmarshalJSON accepts both the legacy positional ["host", {"v4":[...],"v6":[...]}]
+// tuple and the current {"host","v4":[...],"v6":[...]} object form.
 func (g *GlueRecord) UnmarshalJSON(b []byte) error {
+	trimmed := bytes.TrimSpace(b)
+	if len(trimmed) > 0 && trimmed[0] == '{' {
+		type plain struct {
+			Host string   `json:"host"`
+			V4   []string `json:"v4"`
+			V6   []string `json:"v6"`
+		}
+		var p plain
+		if err := json.Unmarshal(trimmed, &p); err != nil {
+			return err
+		}
+		g.Host, g.V4, g.V6 = p.Host, p.V4, p.V6
+		return nil
+	}
 	var tuple []json.RawMessage
-	if err := json.Unmarshal(b, &tuple); err != nil {
+	if err := json.Unmarshal(trimmed, &tuple); err != nil {
 		return err
 	}
 	if len(tuple) < 2 {
@@ -57,9 +72,13 @@ func (s *DomainsService) GetGlue(ctx context.Context, domain string) ([]GlueReco
 	var r struct {
 		apiStatus
 		Hosts []GlueRecord `json:"hosts"`
+		Glue  []GlueRecord `json:"glue"`
 	}
 	if err := s.client.do(ctx, "/domain/getGlue/"+seg(domain), nil, &r); err != nil {
 		return nil, err
+	}
+	if len(r.Glue) > 0 {
+		return r.Glue, nil
 	}
 	return r.Hosts, nil
 }
@@ -67,18 +86,30 @@ func (s *DomainsService) GetGlue(ctx context.Context, domain string) ([]GlueReco
 // CreateGlue registers a glue record for host (the subdomain label only — "ns1"
 // for ns1.example.com) pointing at the given IP addresses, which may be a mix
 // of IPv4 and IPv6.
-func (s *DomainsService) CreateGlue(ctx context.Context, domain, host string, ips []string) error {
-	return s.client.do(ctx, "/domain/createGlue/"+seg(domain)+"/"+seg(host), map[string]any{"ips": ips}, nil)
+func (s *DomainsService) CreateGlue(ctx context.Context, domain, host string, ips []string) ([]string, error) {
+	var r apiStatus
+	if err := s.client.do(ctx, "/domain/createGlue/"+seg(domain)+"/"+seg(host), map[string]any{"ips": ips}, &r); err != nil {
+		return nil, err
+	}
+	return r.Warnings, nil
 }
 
 // UpdateGlue replaces the IP addresses of host's glue record with the supplied
 // list. host is the subdomain label only (e.g. "ns1").
-func (s *DomainsService) UpdateGlue(ctx context.Context, domain, host string, ips []string) error {
-	return s.client.do(ctx, "/domain/updateGlue/"+seg(domain)+"/"+seg(host), map[string]any{"ips": ips}, nil)
+func (s *DomainsService) UpdateGlue(ctx context.Context, domain, host string, ips []string) ([]string, error) {
+	var r apiStatus
+	if err := s.client.do(ctx, "/domain/updateGlue/"+seg(domain)+"/"+seg(host), map[string]any{"ips": ips}, &r); err != nil {
+		return nil, err
+	}
+	return r.Warnings, nil
 }
 
 // DeleteGlue removes the glue record for host. host is the subdomain label only
 // (e.g. "ns1").
-func (s *DomainsService) DeleteGlue(ctx context.Context, domain, host string) error {
-	return s.client.do(ctx, "/domain/deleteGlue/"+seg(domain)+"/"+seg(host), nil, nil)
+func (s *DomainsService) DeleteGlue(ctx context.Context, domain, host string) ([]string, error) {
+	var r apiStatus
+	if err := s.client.do(ctx, "/domain/deleteGlue/"+seg(domain)+"/"+seg(host), nil, &r); err != nil {
+		return nil, err
+	}
+	return r.Warnings, nil
 }

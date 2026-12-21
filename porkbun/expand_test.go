@@ -81,7 +81,7 @@ func TestURLForwardingDecodeAndAdd(t *testing.T) {
 		t.Errorf("forward decode = %+v", fwds[0])
 	}
 
-	err = c.Domains.AddURLForward(context.Background(), "example.com", URLForwardInput{
+	_, err = c.Domains.AddURLForward(context.Background(), "example.com", URLForwardInput{
 		Location: "https://x", Type: "temporary", IncludePath: true, Wildcard: false,
 	})
 	if err != nil {
@@ -118,5 +118,116 @@ func TestDomainGetAndSetAutoRenew(t *testing.T) {
 	}
 	if arBody["status"] != "on" {
 		t.Errorf("auto-renew status = %v, want on", arBody["status"])
+	}
+}
+
+func TestGlueDecodesObjectForm(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"status":"SUCCESS","glue":[
+			{"host":"ns1.example.com","v4":["1.2.3.4"],"v6":[]}
+		],"hosts":[]}`)
+	})
+	hosts, err := c.Domains.GetGlue(context.Background(), "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hosts) != 1 || hosts[0].Host != "ns1.example.com" || len(hosts[0].V4) != 1 || len(hosts[0].V6) != 0 {
+		t.Errorf("glue = %+v", hosts)
+	}
+}
+
+func TestDNSWarningsPropagated(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/dns/create/example.com":
+			io.WriteString(w, `{"status":"SUCCESS","id":7,"warnings":["delegated elsewhere"]}`)
+		case "/dns/edit/example.com/7":
+			io.WriteString(w, `{"status":"SUCCESS","warnings":["edit warning"]}`)
+		case "/dns/delete/example.com/7":
+			io.WriteString(w, `{"status":"SUCCESS","warnings":["delete warning"]}`)
+		}
+	})
+	id, warnings, err := c.DNS.Create(context.Background(), "example.com", RecordInput{Type: "A", Content: "1.2.3.4"})
+	if err != nil || id != "7" || len(warnings) != 1 || warnings[0] != "delegated elsewhere" {
+		t.Fatalf("create = %q %v %v", id, warnings, err)
+	}
+	warnings, err = c.DNS.Edit(context.Background(), "example.com", "7", RecordInput{Type: "A", Content: "1.2.3.4"})
+	if err != nil || len(warnings) != 1 || warnings[0] != "edit warning" {
+		t.Fatalf("edit = %v %v", warnings, err)
+	}
+	warnings, err = c.DNS.Delete(context.Background(), "example.com", "7")
+	if err != nil || len(warnings) != 1 || warnings[0] != "delete warning" {
+		t.Fatalf("delete = %v %v", warnings, err)
+	}
+}
+
+func TestURLForwardingMaskedAndRedirectType(t *testing.T) {
+	var gotBody map[string]any
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/domain/getUrlForwarding/example.com":
+			io.WriteString(w, `{"status":"SUCCESS","forwards":[
+				{"id":"1","subdomain":"","location":"https://d","type":"masked","redirectType":"masked","includePath":"no","wildcard":"no"}
+			]}`)
+		case "/domain/addUrlForward/example.com":
+			body, _ := io.ReadAll(r.Body)
+			json.Unmarshal(body, &gotBody)
+			io.WriteString(w, `{"status":"SUCCESS"}`)
+		}
+	})
+	fwds, err := c.Domains.GetURLForwarding(context.Background(), "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fwds) != 1 || fwds[0].Type != "masked" || fwds[0].RedirectType != "masked" {
+		t.Errorf("forward = %+v", fwds)
+	}
+	_, err = c.Domains.AddURLForward(context.Background(), "example.com", URLForwardInput{
+		Location: "https://x", Type: "temporary", RedirectType: "307",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotBody["redirectType"] != "307" {
+		t.Errorf("redirectType not sent: %v", gotBody)
+	}
+}
+
+func TestPingAccountAndScopes(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"status":"SUCCESS","yourIp":"1.2.3.4","credentialsValid":true,"account":"max","scopes":["read","dns"],"domains":["example.com"]}`)
+	})
+	got, err := c.Ping(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Account != "max" || len(got.Scopes) != 2 || len(got.Domains) != 1 {
+		t.Errorf("ping = %+v", got)
+	}
+}
+
+func TestPricingUnsupported(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"status":"SUCCESS","pricing":{"com":{"registration":"10","renewal":"10","transfer":"10"}},"unsupported":["nope"]}`)
+	})
+	pricing, unsupported, err := c.Pricing.Get(context.Background(), "com", "nope")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pricing) != 1 || len(unsupported) != 1 || unsupported[0] != "nope" {
+		t.Errorf("pricing=%v unsupported=%v", pricing, unsupported)
+	}
+}
+
+func TestCheckDomainNewFields(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"status":"SUCCESS","response":{"avail":"no","price":"12.00","inYourAccount":true,"note":"renewal","aftermarketSearch":"/aftermarket/search?query=x.com","minDuration":2,"idnLanguages":[{"name":"French","code":"FRE"}]}}`)
+	})
+	res, err := c.Domains.Check(context.Background(), "x.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.InYourAccount || res.Note != "renewal" || res.MinDuration != 2 || len(res.IDNLanguages) != 1 || res.AftermarketSearch == "" {
+		t.Errorf("check = %+v", res)
 	}
 }

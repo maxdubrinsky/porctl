@@ -67,8 +67,12 @@ func (s *DNSService) GetDNSSECMap(ctx context.Context, domain string) (map[strin
 }
 
 // CreateDNSSEC creates a registry DNSSEC DS (or key-data) record for the domain.
-func (s *DNSService) CreateDNSSEC(ctx context.Context, domain string, in DNSSECInput) error {
-	return s.client.do(ctx, "/dns/createDnssecRecord/"+seg(domain), in, nil)
+func (s *DNSService) CreateDNSSEC(ctx context.Context, domain string, in DNSSECInput) ([]string, error) {
+	var r apiStatus
+	if err := s.client.do(ctx, "/dns/createDnssecRecord/"+seg(domain), in, &r); err != nil {
+		return nil, err
+	}
+	return r.Warnings, nil
 }
 
 // DeleteDNSSEC removes the registry DNSSEC record identified by key tag. Note

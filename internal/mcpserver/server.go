@@ -65,7 +65,8 @@ type nsOutput struct {
 }
 
 type pricingOutput struct {
-	Pricing map[string]porkbun.TLDPricing `json:"pricing"`
+	Pricing     map[string]porkbun.TLDPricing `json:"pricing"`
+	Unsupported []string                      `json:"unsupported,omitempty"`
 }
 
 // registerTools wires the read-only Porkbun operations as MCP tools.
@@ -82,11 +83,11 @@ func registerTools(s *mcp.Server, c *porkbun.Client) {
 		Name:        "porkbun_pricing_get",
 		Description: "Get Porkbun's default domain pricing (registration, renewal, transfer) keyed by TLD.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in pricingInput) (*mcp.CallToolResult, *pricingOutput, error) {
-		pricing, err := c.Pricing.Get(ctx, in.TLDs...)
+		pricing, unsupported, err := c.Pricing.Get(ctx, in.TLDs...)
 		if err != nil {
 			return nil, nil, err
 		}
-		return nil, &pricingOutput{Pricing: pricing}, nil
+		return nil, &pricingOutput{Pricing: pricing, Unsupported: unsupported}, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
