@@ -1,0 +1,182 @@
+name: spec-drift
+
+# Watches Porkbun's published OpenAPI document. When it changes, a PR lands
+# with the new spec and oasdiff's breaking-change and changelog reports.
+#
+# porctl's client is hand-written, so nothing is regenerated here: the PR is
+# the signal that the API moved and the reports are the brief for updating
+# porkbun/, internal/cli and internal/mcpserver by hand.
+
+on:
+  schedule:
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: spec-drift
+  cancel-in-progress: false
+
+env:
+  OASDIFF_VERSION: v1.41.0
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fetch the live spec
+        id: fetch
+        run: |
+          cp api/openapi.json "$RUNNER_TEMP/base.json"
+          curl -fsSL --retry 3 -o api/openapi.json https://porkbun.com/api/json/v3/spec
+          if git diff --quiet -- api/openapi.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No change to the published spec."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            base_version=$(jq -r '.info.version // "unknown"' "$RUNNER_TEMP/base.json")
+            head_version=$(jq -r '.info.version // "unknown"' api/openapi.json)
+            echo "base_version=$base_version" >> "$GITHUB_OUTPUT"
+            echo "head_version=$head_version" >> "$GITHUB_OUTPUT"
+            echo "Porkbun spec changed: $base_version -> $head_version"
+          fi
+
+      - name: Compare
+        if: steps.fetch.outputs.changed == 'true'
+        id: compare
+        run: |
+          go install "github.com/oasdiff/oasdiff@${OASDIFF_VERSION}"
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          base="$RUNNER_TEMP/base.json"
+          head="$RUNNER_TEMP/head.json"
+
+          # Porkbun's document uses a few JSON Schema constructs that
+          # OpenAPI 3.0 (and oasdiff's loader) rejects: an empty array where
+          # a schema or property map is expected. Repair a copy of each side
+          # rather than editing the vendored spec.
+          repair() {
+            python3 - "$1" "$2" <<'PY'
+          import json, sys
+          src, dst = sys.argv[1], sys.argv[2]
+          doc = json.load(open(src))
+          SCHEMA_KEYS = {"properties", "items", "not", "contains", "additionalItems", "schema"}
+          def walk(node):
+              if isinstance(node, dict):
+                  for k, v in list(node.items()):
+                      if k in SCHEMA_KEYS and not isinstance(v, dict):
+                          node[k] = {}
+                      else:
+                          walk(v)
+              elif isinstance(node, list):
+                  for i, v in enumerate(node):
+                      if isinstance(v, dict):
+                          walk(v)
+          walk(doc)
+          json.dump(doc, open(dst, "w"))
+          PY
+          }
+          repair "$base" "$base.repaired"
+          repair api/openapi.json "$head.repaired"
+
+          oasdiff breaking "$base.repaired" "$head.repaired" --format markdown > "$RUNNER_TEMP/breaking.md" || true
+          oasdiff changelog "$base.repaired" "$head.repaired" --format markdown > "$RUNNER_TEMP/changelog.md" || true
+
+          breaking=$(oasdiff breaking "$base.repaired" "$head.repaired" --format json | jq 'length' || echo 0)
+          changelog=$(oasdiff changelog "$base.repaired" "$head.repaired" --format json | jq 'length' || echo 0)
+          added_paths=$(jq -n --slurpfile b "$base" --slurpfile h api/openapi.json '$h[0].paths | keys - ($b[0].paths | keys) | length')
+          removed_paths=$(jq -n --slurpfile b "$base" --slurpfile h api/openapi.json '$b[0].paths | keys - ($h[0].paths | keys) | length')
+          echo "breaking_count=${breaking:-0}" >> "$GITHUB_OUTPUT"
+          echo "changelog_count=${changelog:-0}" >> "$GITHUB_OUTPUT"
+          echo "added_paths=$added_paths" >> "$GITHUB_OUTPUT"
+          echo "removed_paths=$removed_paths" >> "$GITHUB_OUTPUT"
+          if [ "${breaking:-0}" -gt 0 ]; then
+            echo "breaking=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "breaking=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Run the suite against the new spec here, because a PR opened with
+          # the default token does not trigger the ci workflow.
+          if go test ./... > "$RUNNER_TEMP/test.log" 2>&1; then
+            echo "tests=passed" >> "$GITHUB_OUTPUT"
+          else
+            echo "tests=failed" >> "$GITHUB_OUTPUT"
+          fi
+
+          {
+            echo "Porkbun's published OpenAPI document changed (version ${{ steps.fetch.outputs.base_version }} -> ${{ steps.fetch.outputs.head_version }}). This PR updates \`api/openapi.json\`."
+            echo
+            echo "| Metric | Count |"
+            echo "|---|---|"
+            echo "| Paths added | $added_paths |"
+            echo "| Paths removed | $removed_paths |"
+            echo "| Breaking changes (oasdiff) | ${breaking:-0} |"
+            echo "| Changelog entries (oasdiff) | ${changelog:-0} |"
+            echo
+            echo "The client in \`porkbun/\`, the CLI and the MCP server are hand-written and are not regenerated from the spec. Use the reports below to decide what needs implementing."
+            echo
+            echo "## Breaking changes (oasdiff)"
+            echo
+            if [ -s "$RUNNER_TEMP/breaking.md" ]; then cat "$RUNNER_TEMP/breaking.md"; else echo "None detected."; fi
+            echo
+            echo "<details><summary>Full changelog (oasdiff)</summary>"
+            echo
+            cat "$RUNNER_TEMP/changelog.md"
+            echo
+            echo "</details>"
+            echo
+            echo "## Tests against the new spec"
+            echo
+            echo '```'
+            tail -n 40 "$RUNNER_TEMP/test.log" 2>/dev/null
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+
+          # GitHub caps PR bodies at 65536 characters.
+          if [ "$(wc -c < "$RUNNER_TEMP/body.md")" -gt 60000 ]; then
+            head -c 60000 "$RUNNER_TEMP/body.md" > "$RUNNER_TEMP/body.trimmed"
+            printf '\n\n(truncated; see the workflow run for the full report)\n' >> "$RUNNER_TEMP/body.trimmed"
+            mv "$RUNNER_TEMP/body.trimmed" "$RUNNER_TEMP/body.md"
+          fi
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure labels exist
+        if: steps.fetch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create spec-drift --color 1D76DB --description "Automated upstream spec update" 2>/dev/null || true
+          gh label create breaking --color B60205 --description "Upstream spec has breaking changes" 2>/dev/null || true
+          gh label create needs-review --color FBCA04 --description "Drift PR tests failed" 2>/dev/null || true
+
+      - name: Open or update the drift PR
+        if: steps.fetch.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          # A PR opened with GITHUB_TOKEN does not run other workflows. Set a
+          # DRIFT_TOKEN secret (a fine-grained PAT with contents and pull
+          # request write on this repo) to have ci run on it as well.
+          token: ${{ secrets.DRIFT_TOKEN || secrets.GITHUB_TOKEN }}
+          branch: spec-drift
+          delete-branch: true
+          commit-message: "chore(spec): sync Porkbun OpenAPI document (${{ steps.compare.outputs.date }})"
+          title: "${{ steps.compare.outputs.breaking == 'true' && 'Breaking: ' || '' }}Porkbun API spec changed (${{ steps.compare.outputs.date }})"
+          body-path: ${{ runner.temp }}/body.md
+          labels: |
+            spec-drift
+            ${{ steps.compare.outputs.breaking == 'true' && 'breaking' || '' }}
+            ${{ steps.compare.outputs.tests == 'failed' && 'needs-review' || '' }}
+          add-paths: |
+            api/openapi.json
