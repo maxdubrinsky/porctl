@@ -162,6 +162,18 @@ func registerTools(s *mcp.Server, c *porkbun.Client) {
 	registerDNSSECTools(s, c)
 	registerDomainGetTools(s, c)
 	registerAccountTools(s, c)
+	registerDNSExtrasTools(s, c)
+	registerDomainExtrasTools(s, c)
+	registerAccountExtrasTools(s, c)
+	registerWebhookTools(s, c)
+	registerCloudflareTools(s, c)
+	registerHostingTools(s, c)
+	registerLinkInBioTools(s, c)
+	registerANSTools(s, c)
+	registerEmailTools(s, c)
+	registerAPIKeyTools(s, c)
+	registerCloseoutTools(s, c)
+	registerAftermarketTools(s, c)
 }
 
 // matchName reports whether a record's fully-qualified name corresponds to the

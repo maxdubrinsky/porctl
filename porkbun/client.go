@@ -34,10 +34,20 @@ type Client struct {
 	userAgent  string
 	httpClient *http.Client
 
-	DNS     *DNSService
-	Domains *DomainsService
-	SSL     *SSLService
-	Pricing *PricingService
+	DNS         *DNSService
+	Domains     *DomainsService
+	SSL         *SSLService
+	Pricing     *PricingService
+	ANS         *ANSService
+	APIKey      *APIKeyService
+	Aftermarket *AftermarketService
+	Closeout    *CloseoutService
+	Cloudflare  *CloudflareService
+	Email       *EmailService
+	Hosting     *HostingService
+	LinkInBio   *LinkInBioService
+	Sandbox     *SandboxService
+	Webhook     *WebhookService
 }
 
 // Option configures a [Client].
@@ -103,5 +113,15 @@ func NewClient(apiKey, secretKey string, opts ...Option) *Client {
 	c.Domains = &DomainsService{client: c}
 	c.SSL = &SSLService{client: c}
 	c.Pricing = &PricingService{client: c}
+	c.ANS = newANSService(c)
+	c.APIKey = newAPIKeyService(c)
+	c.Aftermarket = newAftermarketService(c)
+	c.Closeout = newCloseoutService(c)
+	c.Cloudflare = newCloudflareService(c)
+	c.Email = newEmailService(c)
+	c.Hosting = newHostingService(c)
+	c.LinkInBio = newLinkInBioService(c)
+	c.Sandbox = newSandboxService(c)
+	c.Webhook = newWebhookService(c)
 	return c
 }

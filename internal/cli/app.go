@@ -32,6 +32,12 @@ var mutatingCommands = map[string]bool{
 	"domain autorenew": true,
 }
 
+func registerMutating(names ...string) {
+	for _, n := range names {
+		mutatingCommands[n] = true
+	}
+}
+
 // App holds resolved global configuration shared by every subcommand.
 type App struct {
 	apiKey    string
@@ -106,6 +112,16 @@ func NewRootCommand(version string) *cobra.Command {
 		app.newGlueCmd(),
 		app.newSSLCmd(),
 		app.newAccountCmd(),
+		app.newWebhookCmd(),
+		app.newCloudflareCmd(),
+		app.newHostingCmd(),
+		app.newLinkInBioCmd(),
+		app.newANSCmd(),
+		app.newEmailCmd(),
+		app.newAPIKeyCmd(),
+		app.newCloseoutCmd(),
+		app.newAftermarketCmd(),
+		app.newSandboxCmd(),
 		app.newConfigCmd(),
 		app.newMCPCmd(),
 	)
