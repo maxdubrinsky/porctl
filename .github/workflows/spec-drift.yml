@@ -56,7 +56,7 @@ jobs:
         if: steps.fetch.outputs.changed == 'true'
         id: compare
         run: |
-          go install "github.com/oasdiff/oasdiff@${OASDIFF_VERSION}"
+          GOTOOLCHAIN=auto go install "github.com/oasdiff/oasdiff@${OASDIFF_VERSION}"
           export PATH="$(go env GOPATH)/bin:$PATH"
           base="$RUNNER_TEMP/base.json"
           head="$RUNNER_TEMP/head.json"
