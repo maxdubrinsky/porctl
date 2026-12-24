@@ -81,9 +81,9 @@ homebrew_casks:
     # install to avoid Gatekeeper's "unidentified developer" block.
     hooks:
       post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/porctl"]
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/porctl"]
           end
 
 release:
