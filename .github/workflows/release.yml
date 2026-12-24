@@ -28,6 +28,17 @@ jobs:
           check-latest: true
           cache: true
 
+      - name: Check Homebrew tap access
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+        run: |
+          tap="$RUNNER_TEMP/tap"
+          git clone --quiet --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/maxdubrinsky/homebrew-tap.git" "$tap"
+          if ! git -C "$tap" push --dry-run origin HEAD:refs/heads/access-check; then
+            echo "::error::HOMEBREW_TAP_GITHUB_TOKEN cannot write to maxdubrinsky/homebrew-tap. Replace the secret and re-run this job."
+            exit 1
+          fi
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:

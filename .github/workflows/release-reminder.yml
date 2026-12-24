@@ -1,0 +1,67 @@
+name: release-reminder
+
+on:
+  schedule:
+    - cron: "17 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: release-reminder
+  cancel-in-progress: false
+
+env:
+  MAX_AGE_DAYS: "14"
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Open, update or close the reminder issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          paths=('*.go' go.mod go.sum)
+          log() { git log --no-merges "$@" "$tag..HEAD" -- "${paths[@]}"; }
+          count=$(log --format=%h | wc -l | tr -d ' ')
+          issue=$(gh issue list --label release-reminder --state open --limit 1 --json number --jq '.[0].number // empty')
+
+          if [ "$count" -eq 0 ]; then
+            echo "Nothing unreleased since $tag."
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --comment "Released in $tag."
+            fi
+            exit 0
+          fi
+
+          oldest=$(log --format=%ct | sort -n | sed -n 1p)
+          age=$(( ($(date +%s) - oldest) / 86400 ))
+          echo "$count unreleased code commits since $tag, oldest is $age days old."
+          if [ "$age" -lt "$MAX_AGE_DAYS" ]; then
+            exit 0
+          fi
+
+          title="Release due: $count unreleased code commits since $tag"
+          {
+            echo "The oldest unreleased code change is $age days old. Homebrew users are still on $tag."
+            echo
+            log --format='- %h %s'
+            echo
+            echo "To release, push a new version tag from an up-to-date main. The release workflow publishes the binaries and updates the Homebrew tap."
+          } > "$RUNNER_TEMP/body.md"
+
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh label create release-reminder --color FBCA04 --description "Unreleased changes are waiting" --force
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md" --label release-reminder --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi
